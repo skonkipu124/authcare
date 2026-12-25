@@ -10,8 +10,8 @@ import PaPanel from "./components/PaPanel.jsx";
 import HostCanvas from "./components/HostCanvas.jsx";
 import PrescriberModal from "./components/PrescriberModal.jsx";
 import AuditDrawer from "./components/AuditDrawer.jsx";
-import Sidecar, { RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
-import Sidebar, { NAV_OPEN, NAV_RAIL } from "./components/Sidebar.jsx";
+import Sidecar, { RAIL, FOLD_PCT, clampPct, Ring } from "./components/Sidecar.jsx";
+import Sidebar, { MenuDrawer, NAV_OPEN, NAV_RAIL } from "./components/Sidebar.jsx";
 import MobileBar from "./components/MobileBar.jsx";
 import GuideBar from "./components/GuideBar.jsx";
 
@@ -23,7 +23,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
   const [s, dispatch] = useReducer(reducer, undefined, initialState);
   const [caseId, setCaseId] = useState("case-glp1");
   const [mode, setMode] = useState("p1");
-  const [side, setSide] = useState({ left: { open: true, pct: 31 }, right: { open: true, pct: 31 } });
+  const [side, setSide] = useState({ left: { open: false, pct: 34 }, right: { open: true, pct: 34 } });
   const [dragging, setDragging] = useState(false);
   const [view, setView] = useState("pa");
   const [hostTab, setHostTab] = useState("orders");
@@ -37,6 +37,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
   const [auditOpen, setAuditOpen] = useState(false);
   const [guide, setGuide] = useState(true);
   const [chip, setChip] = useState(null);
+  const [menu, setMenu] = useState(false);
   const [width, setWidth] = useState(1200);
 
   const root = useRef(null);
@@ -64,8 +65,8 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
     const node = root.current;
     const w0 = node.clientWidth;
     setWidth(w0);
-    /* Mid-size windows start with one panel open, so the chart keeps its room. */
-    if (w0 >= NARROW && w0 < 1168) setSide({ left: { open: false, pct: 31 }, right: { open: true, pct: 38 } });
+    /* Mid-size windows give the open panel a larger share. */
+    if (w0 >= NARROW && w0 < 1168) setSide({ left: { open: false, pct: 38 }, right: { open: true, pct: 38 } });
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(node);
     return () => ro.disconnect();
@@ -84,15 +85,27 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
     const other = which === "left" ? "right" : "left";
     const mine = { ...cur[which], ...patch };
     const fold = cur[other].open && mine.open && (mine.pct > FOLD_PCT || cur[other].pct > FOLD_PCT);
-    const next = { ...cur, [which]: mine, [other]: fold ? { open: false, pct: Math.min(cur[other].pct, 31) } : cur[other] };
+    const next = { ...cur, [which]: mine, [other]: fold ? { open: false, pct: Math.min(cur[other].pct, 34) } : cur[other] };
     sideNow.current = next;
     setSide(next);
     if (fold) toast("Opposite panel folded to preserve host workspace.");
   };
   const resizeSide = (which, pct) => applySide(which, { pct: clampPct(pct), open: true });
   const expand = (which) => applySide(which, { open: true });
-  const fold = (which) => applySide(which, { open: false });
-  const reveal = (v) => { if (narrow) setView(v); else if (v !== "host" && !sideNow.current[v === "queue" ? "left" : "right"].open) expand(v === "queue" ? "left" : "right"); };
+  /* Closing intake returns to the prior authorization panel. */
+  const fold = (which) => (which === "left" ? reveal("pa", true) : applySide(which, { open: false }));
+  /* Moving to a panel folds the other one, so the visitor sees one task at a time.
+     Expanding a folded rail by hand still opens both side by side. */
+  const reveal = (v, force) => {
+    if (narrow) { setView(v); return; }
+    if (v === "host") return;
+    const [mine, other] = v === "queue" ? ["left", "right"] : ["right", "left"];
+    const cur = sideNow.current;
+    if (cur[mine].open && !force) return;
+    const next = { ...cur, [mine]: { ...cur[mine], open: true }, [other]: { ...cur[other], open: false } };
+    sideNow.current = next;
+    setSide(next);
+  };
 
   /* Pulse an element and scroll only its own panel, never the embedding page. */
   const pulse = (key, wait = 60) => later(() => {
@@ -186,12 +199,11 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
 
   const open = cs.criteria.filter((c) => !isDone(c)).length;
   const fresh = s.queue.filter((q) => q.status === "NEW").length;
-  const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
-  const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
+  const w = (k) => (side[k].open ? `${side[k].pct}%` : k === "left" ? "0px" : `${RAIL}px`);
   const value = {
     t, s, now, caseId, pc, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
     hostTab, setHostTab, bench, thread, setThread, ai, busy, toast, flashCls, openDoc, closeDoc, switchCase, followEvidence, goCriterion,
-    sendToPa, requestLab, simulateReply, submitPa, act, setModal, setAuditOpen, guide, setGuide, navOpen, chip, setChip, pickFilter, isDark, setDark, onReset, queueRef, paRef, hostRef,
+    sendToPa, requestLab, simulateReply, submitPa, act, setModal, setAuditOpen, guide, setGuide, navOpen: navOpen || narrow, chip, setChip, pickFilter, menu, setMenu, view, reveal, narrow, isDark, setDark, onReset, queueRef, paRef, hostRef,
   };
   const vars = { "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted };
 
@@ -199,7 +211,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
     <Ctx.Provider value={value}>
       <div ref={root} className="ac-root relative flex flex-col w-full overflow-hidden" style={{ ...vars, height: "100dvh", minHeight: narrow ? 0 : 560, backgroundColor: t.canvas, color: t.text, colorScheme: isDark ? "dark" : "light", transition: "background-color 300ms", userSelect: dragging ? "none" : "auto" }}>
         <style>{CSS}</style>
-        {narrow && <MobileBar width={width} />}
+        {narrow && <MobileBar />}
         {narrow && guide && <GuideBar width={width} narrow />}
         {narrow ? <>
           <div className="relative flex-1 min-h-0 overflow-hidden">
@@ -222,8 +234,8 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
               <div className="relative flex-1 min-h-0 overflow-hidden">
                 <div className="absolute inset-0" style={{ paddingLeft: w("left"), paddingRight: w("right"), transition: dragging ? "none" : `padding 300ms ${EASE}` }}><HostCanvas /></div>
                 <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
-                  <Sidecar which="left" shellW={shellW} railLabel="Intake Triage" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <IntakePanel width={inner} />}</Sidecar>
-                  <Sidecar which="right" shellW={shellW} railLabel="Prior Auth Workspace" rail={<><Ring done={4 - open} total={4} />{open > 0 && <RailBadge kind="gap" n={open} label={`${open} open gaps`} />}</>}>{(inner) => <PaPanel width={inner} />}</Sidecar>
+                  <Sidecar which="left" shellW={shellW} railLabel="Intake Triage">{(inner) => <IntakePanel width={inner} />}</Sidecar>
+                  <Sidecar which="right" shellW={shellW} railLabel="Prior Auth Workspace" rail={<Ring done={4 - open} total={4} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>
                 </div>
               </div>
             </div>
@@ -232,6 +244,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
         <div aria-live="polite" className="absolute left-0 right-0 flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: narrow ? 74 : 20, zIndex: 60, padding: "0 16px" }}>
           {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 13, lineHeight: "20px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow }}>{x.text}</div>)}
         </div>
+        {narrow && menu && <MenuDrawer />}
         {modal && <PrescriberModal />}
         {auditOpen && <AuditDrawer />}
       </div>

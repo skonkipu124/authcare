@@ -4,10 +4,12 @@
 
 New look. The workflow and data are unchanged.
 
-- Dark sidebar for cases, intake filters, integration phases and tools, replacing the crowded top bar
-- Roomier intake list with solid category tags and quieter status text
+- Dark sidebar replaces the crowded top bar, with integration phases and tools under More
+- One work panel open at a time, starting with prior authorization
+- Only the criterion that needs work is open; the others are one line until selected
+- Intake rows show a title, a patient and one status
+- Coverage and order details open on request
 - Prior authorization panel, documents, attestation and audit log share a near-black header
-- Chart orders shown as a list
 - Montserrat typeface and a new light and dark palette
 
 ## 1.0.0 (2026-12-25)

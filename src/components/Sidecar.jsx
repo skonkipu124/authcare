@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, ClipboardCheck, GripVertical, Inbox } from "lucide-react";
-import { mono, EASE } from "../theme.js";
+import { ChevronLeft, ClipboardCheck, GripVertical } from "lucide-react";
+import { EASE } from "../theme.js";
 import { useApp } from "../context.js";
 
 /* Sidecar shell: resize, rail, cross-fade */
@@ -23,11 +23,6 @@ export function Ring({ done, total }) {
   );
 }
 
-export function RailBadge({ kind, n, label }) {
-  const { t } = useApp();
-  return <span title={label} className="flex items-center justify-center rounded font-bold" style={{ ...mono, color: "#FFFFFF", backgroundColor: t.fill[kind], fontSize: 12, minWidth: 26, height: 26 }}>{n}</span>;
-}
-
 export default function Sidecar({ which, shellW, children, rail, railLabel }) {
   const { t, side, dragging, setDragging, resizeSide, expand } = useApp();
   const { open, pct } = side[which];
@@ -45,14 +40,14 @@ export default function Sidecar({ which, shellW, children, rail, railLabel }) {
   const fade = (on) => ({ opacity: on ? 1 : 0, visibility: on ? "visible" : "hidden", transition: `opacity 180ms ease ${on ? "120ms" : "0ms"}, visibility 0ms linear ${on ? "0ms" : "180ms"}` });
   return <>
     <aside aria-label={left ? "Intake Triage" : "Prior Auth Workspace"} className="pointer-events-auto relative h-full shrink-0 overflow-hidden"
-      style={{ width: open ? `${pct}%` : RAIL, transition: dragging ? "none" : `width 300ms ${EASE}`, backgroundColor: left ? t.panel : "transparent", borderRight: left ? `1px solid ${t.border}` : 0 }}>
+      style={{ width: open ? `${pct}%` : left ? 0 : RAIL, transition: dragging ? "none" : `width 300ms ${EASE}`, backgroundColor: left ? t.panel : "transparent", borderRight: left && open ? `1px solid ${t.border}` : 0 }}>
         <div className="absolute top-0 bottom-0" style={{ [left ? "left" : "right"]: 0, width: inner, padding: left ? 0 : INSET, ...fade(open) }}><div className="h-full overflow-hidden" style={left ? undefined : { borderRadius: 12, boxShadow: `0 0 0 1px ${t.border}, 0 2px 10px rgba(27,24,34,.14)` }}>{children(left ? inner : inner - INSET * 2)}</div></div>
-        <button type="button" onClick={() => expand(which)} aria-label={`Expand ${railLabel}`} className={`${left ? "ac-soft" : "ac-dark"} absolute flex flex-col items-center gap-3`} style={{ top: left ? 0 : INSET, bottom: left ? 0 : INSET, [left ? "left" : "right"]: left ? 0 : INSET, width: left ? RAIL - 1 : RAIL - INSET, borderRadius: left ? 0 : 12, padding: "16px 0", color: left ? t.text2 : t.headText, backgroundColor: left ? t.panel : t.head, outlineOffset: -3, ...fade(!open) }}>
-          {left ? <Inbox size={19} color={t.accent} /> : <ClipboardCheck size={19} color={t.navAccent} />}
+        {!left && <button type="button" onClick={() => expand(which)} aria-label={`Expand ${railLabel}`} className="ac-dark absolute flex flex-col items-center gap-3" style={{ top: INSET, bottom: INSET, right: INSET, width: RAIL - INSET, borderRadius: 12, padding: "16px 0", color: t.headText, backgroundColor: t.head, outlineOffset: -3, ...fade(!open) }}>
+          <ClipboardCheck size={19} color={t.navAccent} />
           {rail}
-          <span className="font-semibold whitespace-nowrap" style={{ writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", fontSize: 13, color: left ? t.text : t.headText }}>{railLabel}</span>
-          <span className="mt-auto">{left ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}</span>
-        </button>
+          <span className="font-semibold whitespace-nowrap" style={{ writingMode: "vertical-rl", fontSize: 13 }}>{railLabel}</span>
+          <span className="mt-auto"><ChevronLeft size={16} /></span>
+        </button>}
     </aside>
       {open && <div role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`Resize ${railLabel}`} aria-valuemin={MIN_PCT} aria-valuemax={MAX_PCT} aria-valuenow={Math.round(pct)} data-handle={which}
         className="ac-handle pointer-events-auto absolute top-0 bottom-0 flex items-center justify-center" style={{ [left ? "left" : "right"]: `calc(${pct}% - 8px)`, width: 16, cursor: "col-resize", touchAction: "none", zIndex: 10 }}

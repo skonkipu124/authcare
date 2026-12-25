@@ -11,6 +11,8 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 const button = (page, name, opts) => page.getByRole("button", { name, ...opts });
 const guide = (page) => page.getByRole("region", { name: "Guide" });
+const more = (page) => button(page, "More", { exact: true }).click();
+const openQueue = (page) => page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Intake/ }).click();
 const pa = (page) => page.getByRole("complementary", { name: "Prior Auth Workspace" });
 
 async function attachLab(page) {
@@ -51,6 +53,7 @@ test("a denial can be appealed", async ({ page }) => {
 });
 
 test("the prescriber is not asked until the lab is current", async ({ page }) => {
+  await more(page);
   await button(page, "Prescriber View").click();
   await expect(page.getByText("Not ready for the prescriber yet")).toBeVisible();
   await expect(button(page, /Confirm, Sign/)).toHaveCount(0);
@@ -58,12 +61,14 @@ test("the prescriber is not asked until the lab is current", async ({ page }) =>
 
 test("switching to Phase 2 shows the FHIR preview even when the panel is scrolled down", async ({ page }) => {
   await pa(page).getByText("It never makes a clinical decision").scrollIntoViewIfNeeded();
-  await button(page, /Phase 2/).click();
+  await more(page);
+  await button(page, /^Phase 2/).click();
   await expect(pa(page).getByText("FHIR R4 Da Vinci PAS preview")).toBeInViewport({ ratio: 1 });
 });
 
 test("staff must correct a low-confidence fax before verifying it", async ({ page }) => {
-  await button(page, "Verify", { exact: true }).click();
+  await openQueue(page);
+  await button(page, /^Open FAX-103/).click();
   await expect(button(page, "Mark Verified")).toBeDisabled();
   await button(page, /Use suggestion/).first().click();
   await button(page, /Use suggestion/).first().click();
@@ -72,15 +77,34 @@ test("staff must correct a low-confidence fax before verifying it", async ({ pag
 });
 
 test("a sidebar filter opens the queue with matching items only", async ({ page }) => {
-  await button(page, "Collapse intake panel").click();
+  await openQueue(page);
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Audits" }).click();
   await expect(button(page, /^Open FAX-102/)).toBeVisible();
   await expect(button(page, /^Open FAX-101/)).toHaveCount(0);
 });
 
+test("one work panel is open at a time", async ({ page }) => {
+  await expect(button(page, /^Open FAX-101/)).toHaveCount(0);
+  await openQueue(page);
+  await expect(button(page, /^Open FAX-101/)).toBeVisible();
+  await expect(button(page, "Request Updated Lab via Outbound Fax")).toBeHidden();
+  await button(page, "Collapse intake panel").click();
+  await expect(button(page, "Request Updated Lab via Outbound Fax")).toBeVisible();
+});
+
+test("the phone menu switches cases and closes itself", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Open menu").click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await menu.getByRole("group", { name: "Cases" }).getByRole("button").nth(1).click();
+  await expect(menu).toHaveCount(0);
+  await expect(guide(page)).toContainText("Finished case");
+});
+
 test("the guide can be hidden, shown again, and reset", async ({ page }) => {
   await button(page, "Hide guide").click();
   await expect(guide(page)).toHaveCount(0);
+  await more(page);
   await button(page, "Show guide").click();
   await attachLab(page);
   await button(page, "Reset Demo").click();

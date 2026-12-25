@@ -1,16 +1,14 @@
 import React, { useState } from "react";
-import {
-  Activity, AlertTriangle, Check, CheckCircle2, FileText, FlaskConical, History, Pill, Plus,
-} from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, Plus } from "lucide-react";
 import { mono } from "../theme.js";
 import { useApp } from "../context.js";
 import { BASE, isoDay, hhmm, daysOld } from "../lib/time.js";
 import { LAB_LIMIT, PRESCRIBER } from "../data/fixtures.js";
 import { bar } from "../lib/labels.js";
-import { Chip, Btn } from "./ui.jsx";
+import { Chip, Btn, Status } from "./ui.jsx";
 
 /* Host canvas: Meridian Chart */
-const HOST_TABS = [["orders", "Orders", Pill], ["labs", "Labs", FlaskConical], ["fills", "Fill history", History], ["problems", "Problems", Activity], ["notes", "Notes", FileText]];
+const HOST_TABS = [["orders", "Orders"], ["labs", "Labs"], ["fills", "Fill history"], ["problems", "Problems"], ["notes", "Notes"]];
 
 function HostCard({ card, title, right, children }) {
   const { t, flashCls } = useApp();
@@ -32,8 +30,8 @@ function Facts({ rows }) {
 }
 
 function HostOrders() {
-  const { t, pc, cs } = useApp();
-  const [sel, setSel] = useState(0);
+  const { t, pc, cs, flashCls } = useApp();
+  const [sel, setSel] = useState(null);
   const blocked = cs.fsm !== "APPROVED";
   const lab = cs.criteria[2].lab;
   const faxed = lab.date !== pc.lab.date;
@@ -43,18 +41,23 @@ function HostOrders() {
     { name: "Metformin 1000 mg", tag: "Active", kind: "ok", full: "Metformin HCl 1000 mg Oral Tablet", rows: [["Sig", "Take 1 tablet twice daily with food"], ["Quantity", "60 tablets / 30 days"], ["RxNorm", "861004", 1], ["Last fill", pc.fills[0][0], 1]] },
     { name: "HbA1c", tag: awaiting ? "Awaiting report" : faxed ? "Report received" : "Resulted", kind: awaiting ? "gap" : "ok", full: "Hemoglobin A1c, lab order", rows: [["LOINC", "4548-4", 1], ["Last result", `${lab.value}% on ${lab.date}`], ["Source", faxed && "Clinic fax, attached through AuthCare"]] },
   ];
-  const o = orders[sel];
-  return <>
-    <div className="overflow-hidden" style={{ backgroundColor: t.panel, border: `1px solid ${t.border}`, borderRadius: 10 }} role="group" aria-label="Orders">
-      <div className="flex justify-between font-medium" aria-hidden="true" style={{ padding: "8px 16px", fontSize: 12, lineHeight: "20px", color: t.text2, backgroundColor: t.sub }}><span>Order</span><span>Status</span></div>
-      {orders.map((x, i) => (
-        <button type="button" key={x.name} aria-pressed={i === sel} onClick={() => setSel(i)} className="ac-row w-full flex items-center justify-between gap-3 text-left" style={{ padding: "12px 16px 12px 13px", outlineOffset: -2, borderTop: `1px solid ${t.border}`, borderLeft: `3px solid ${i === sel ? t.accent : "transparent"}`, backgroundColor: i === sel ? t.accentBg : undefined }}>
-          <span className={i === sel ? "font-semibold" : "font-medium"} style={{ fontSize: 13, lineHeight: "20px", color: t.text }}>{x.name}</span><span className="shrink-0"><Chip kind={x.kind}>{x.tag}</Chip></span>
-        </button>
-      ))}
-    </div>
-    <HostCard card="order" title={o.full}><Facts rows={o.rows} /></HostCard>
-  </>;
+  return (
+    <section data-flash="h:order" className={`overflow-hidden ${flashCls("h:order")}`} style={{ backgroundColor: t.panel, border: `1px solid ${t.border}`, borderRadius: 10 }} role="group" aria-label="Orders">
+      {orders.map((x, i) => {
+        const open = i === sel;
+        return (
+          <div key={x.name} style={{ borderTop: i ? `1px solid ${t.border}` : 0 }}>
+            <button type="button" aria-expanded={open} onClick={() => setSel(open ? null : i)} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: 16, outlineOffset: -2 }}>
+              <span className="flex-1 font-semibold" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{x.name}</span>
+              <Status kind={x.kind}>{x.tag}</Status>
+              <ChevronDown size={16} color={t.muted} className="shrink-0" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
+            </button>
+            {open && <div className="ac-fade" style={{ padding: "0 16px 16px" }}><Facts rows={[["Order", x.full], ...x.rows]} /></div>}
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 function HostNotes() {
@@ -74,6 +77,7 @@ function HostNotes() {
 
 export default function HostCanvas() {
   const { t, pc, cs, hostTab, setHostTab, hostRef, now } = useApp();
+  const [more, setMore] = useState(false);
   const age = daysOld(pc.lab.date, now());
   const stale = age > LAB_LIMIT;
   const newLab = cs.criteria[2].lab.date !== pc.lab.date;
@@ -84,18 +88,20 @@ export default function HostCanvas() {
         <span className="font-semibold" style={{ color: t.text }}>Meridian Chart • Rx &amp; Order Host</span><span className="ml-auto" style={mono}>{isoDay(BASE)}</span>
       </div>
       <div ref={hostRef} className="ac-scroll flex-1">
-        <div className="flex flex-col gap-3" style={{ padding: 16, maxWidth: 860, margin: "0 auto" }}>
+        <div className="flex flex-col gap-5" style={{ padding: 24, maxWidth: 760, margin: "0 auto" }}>
           <section>
-            <div className="flex flex-wrap items-baseline gap-x-3"><h1 className="font-bold" style={{ fontSize: 22, lineHeight: "28px" }}>{pc.name}</h1><span style={{ ...mono, fontSize: 12, color: t.text2 }}>{pc.mrn} (synthetic)</span></div>
-            <p style={{ margin: "4px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>{pc.dob ? `DOB ${pc.dob} (Age ${pc.age}), ${pc.sex}` : "Demographics not included in this demo case"}<br />{pc.plan} <span style={{ ...mono, fontSize: 12 }}>{`BIN ${pc.bin} PCN ${pc.pcn} GRP ${pc.grp}`}</span><br />{PRESCRIBER.name} <span style={{ ...mono, fontSize: 12 }}>{`NPI ${PRESCRIBER.npi} (Synthetic)`}</span></p>
+            <div className="flex flex-wrap items-baseline gap-x-3"><h1 className="font-bold" style={{ fontSize: 22, lineHeight: "28px" }}>{pc.name}</h1></div>
+            <p className="flex flex-wrap items-center" style={{ margin: "4px 0 0", columnGap: 12, fontSize: 13, lineHeight: "20px", color: t.text2 }}>{pc.dob ? `DOB ${pc.dob} (Age ${pc.age}), ${pc.sex}` : "Demographics not included in this demo case"}
+              <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="font-semibold rounded" style={{ padding: "4px 0", color: t.accent }}>{more ? "Hide coverage" : "Coverage and prescriber"}</button></p>
+            {more && <div className="ac-fade" style={{ marginTop: 8 }}><Facts rows={[["MRN", `${pc.mrn} (synthetic)`], ["Plan", pc.plan], ["Billing", `BIN ${pc.bin}, PCN ${pc.pcn}, GRP ${pc.grp}`], ["Prescriber", PRESCRIBER.name], ["NPI", `${PRESCRIBER.npi} (synthetic)`]]} /></div>}
           </section>
           <div className="flex gap-2 rounded" style={{ padding: "12px 12px 12px 9px", fontSize: 13, lineHeight: "20px", color: t.text, backgroundColor: t.panel, border: `1px solid ${t.border}`, ...bar(t, paid ? "ok" : "gap") }}>
             {paid ? <CheckCircle2 size={16} color={t.ok} className="shrink-0" style={{ marginTop: 4 }} /> : <AlertTriangle size={16} color={t.gap} className="shrink-0" style={{ marginTop: 4 }} />}
             <span><b>{paid ? "Claim paid" : "Claim rejected"}:</b> {paid ? "Prior authorization on file" : pc.trigger}</span>
           </div>
           <div className="ac-tabs flex" role="tablist" aria-label="Chart sections" style={{ borderBottom: `1px solid ${t.border}` }}>
-            {HOST_TABS.map(([k, l, Icon]) => (
-              <button type="button" role="tab" key={k} aria-selected={hostTab === k} onClick={() => setHostTab(k)} className="inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0" style={{ padding: "9px 9px", fontSize: 13, color: hostTab === k ? t.accent : t.text2, borderBottom: `2px solid ${hostTab === k ? t.accent : "transparent"}`, transition: "color 180ms, border-color 180ms", outlineOffset: -2 }}><Icon size={14} aria-hidden="true" />{l}</button>
+            {HOST_TABS.map(([k, l]) => (
+              <button type="button" role="tab" key={k} aria-selected={hostTab === k} onClick={() => setHostTab(k)} className="inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0" style={{ padding: "9px 9px", fontSize: 13, color: hostTab === k ? t.accent : t.text2, borderBottom: `2px solid ${hostTab === k ? t.accent : "transparent"}`, transition: "color 180ms, border-color 180ms", outlineOffset: -2 }}>{l}</button>
             ))}
           </div>
           {hostTab === "orders" && <HostOrders key={pc.id} />}

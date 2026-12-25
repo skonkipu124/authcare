@@ -19,12 +19,12 @@ export function guideStep(s, caseId) {
     case "DENIED":
       return { n: 6, target: "footer", text: "Denied. Start the appeal with the evidence already in the packet." };
     case "APPROVED":
-      return { end: true, text: "Approved. Next, try Phase 2, open the audit log, or verify the smudged fax in the queue." };
+      return { end: true, text: "Approved. Next, see the same case as FHIR in Phase 2, or open More for the audit log." };
     case "APPEAL":
       return { end: true, text: "Appeal opened. Reset the demo to try the approval, or open the audit log to see every step." };
     default:
   }
-  if (isDone(cs.criteria[2])) return { n: 4, target: "footer", text: "Only clinical judgment is left. Send it to the prescriber, then choose a rationale and sign." };
+  if (isDone(cs.criteria[2])) return { n: 4, target: "c4", text: "Only clinical judgment is left. Send it to the prescriber, then choose a rationale and sign." };
   if (reply) return { n: 3, target: "c3", text: "The clinic replied with a current HbA1c. Attach it to the prior authorization." };
   if (out && out.disposition === "DELIVERED") return { n: 2, target: "c3", text: "The clinic has the request. Simulate its reply." };
   if (out) return { n: 2, wait: true, text: "Sending the request to the clinic." };

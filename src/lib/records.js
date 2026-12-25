@@ -1,3 +1,4 @@
+import { MAIN } from "../data/requests.js";
 import { ageOn, daysOld, isoDay, niceDay } from "./time.js";
 
 /* The record model. Every fact about a patient is one record with an id, a type and a patient (`pid`).
@@ -83,6 +84,11 @@ export const relevantRequest = (cases, pid) => {
 export const orderOf = (records, req) => {
   const m = records[req.med];
   return { brief: m.name, name: m.fullName || m.name, short: req.short, sig: m.sig, qty: m.qty, qtyValue: parseFloat(m.qty) || 1, ndc: m.ndc, rxnorm: m.rxnorm, written: m.written };
+};
+/* The prior authorization a fax belongs to: the one that asked for it, or the one it can prove. */
+export const requestOfFax = (cases, replies, item) => {
+  const asked = Object.values(cases).find((c) => c.criteria.some((k) => k.fax && (k.fax === item.id || (replies[k.fax] && replies[k.fax].item.id === item.id))));
+  return asked ? asked.id : item.binds ? item.request || MAIN : null;
 };
 export const patientNamed = (records, name) => Object.values(records).find((r) => r.type === "patient" && !r.removed && name.toLowerCase().startsWith(r.name.toLowerCase()));
 

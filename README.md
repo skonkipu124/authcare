@@ -13,8 +13,8 @@ AuthCare is an interactive demo of a prior authorization workspace for clinics a
 A guide bar at the top of the app leads through the story. Choose **Open Maya**, then follow the six steps:
 
 1. Request a new HbA1c from the clinic.
-2. Simulate the clinic's reply.
-3. Attach the result to the request.
+2. Faxes opens on the sent fax. Simulate the clinic's reply there.
+3. Attach the reply. You return to the prior authorization with the document on it.
 4. Choose the clinical rationale and sign as the prescriber.
 5. Submit the request.
 6. Simulate the payer, and approve or deny it.

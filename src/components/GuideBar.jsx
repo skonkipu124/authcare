@@ -6,7 +6,7 @@ import { Btn, IconBtn } from "./ui.jsx";
 
 /* One line of story plus a pointer to the next action. It never performs the action itself. */
 export default function GuideBar({ width }) {
-  const { t, s, patientId, requestId, openPatient, goCriterion, setGuide } = useApp();
+  const { t, s, patientId, requestId, openPatient, goCriterion, goToFax, pulse, setGuide } = useApp();
   const step = guideStep(s, requestId, patientId);
   const label = step.other ? "Exploring" : step.end ? "Story complete" : `Step ${step.n} of ${GUIDE_STEPS}`;
   const small = width < 560;
@@ -19,6 +19,7 @@ export default function GuideBar({ width }) {
       </p>
       {(step.other || step.open) && <Btn small onClick={() => openPatient(s.cases[MAIN].patient, MAIN)}>Open Maya</Btn>}
       {step.target && <Btn small onClick={() => goCriterion(step.target)}>Show me</Btn>}
+      {step.fax && <Btn small onClick={() => { goToFax(step.fax); pulse("q:bench", 380); }}>Show me</Btn>}
       <IconBtn icon={X} label="Hide guide" onClick={() => setGuide(false)} style={{ width: 28, height: 28, backgroundColor: "transparent", border: "1px solid transparent" }} />
     </section>
   );

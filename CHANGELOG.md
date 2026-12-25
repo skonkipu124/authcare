@@ -1,7 +1,9 @@
 # Changelog
 
-## 1.5.1 (2026-12-25)
+## 1.6.0 (2026-12-25)
 
+- Faxes and Prior authorization work as one flow: a sent request opens in Faxes, the reply arrives there, and attaching it returns to the request with the document on its criterion
+- Every fax tied to a prior authorization has a button back to it
 - Opening a patient closes Faxes as Prior authorization opens, and opening a fax from elsewhere closes Prior authorization
 - Both side panels stay open when you open them yourself with the arrow bars
 

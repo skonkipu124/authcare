@@ -1,14 +1,15 @@
 import { useState } from "react";
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, Maximize2, Minimize2, Play,
-  Plus, Printer, RefreshCw, Scissors, Send, ShieldCheck, User,
+  Paperclip, Plus, Printer, RefreshCw, Scissors, Send, ShieldCheck, User,
 } from "lucide-react";
 import { code } from "../theme.js";
 import { useApp } from "../context.js";
 import { niceWhen } from "../lib/time.js";
 import { bindBlocker, refillBlocker } from "../state/reducer.js";
 import { bar, human } from "../lib/labels.js";
-import { patientNamed } from "../lib/records.js";
+import { patientNamed, requestOfFax } from "../lib/records.js";
+import { REPLIES } from "../data/fixtures.js";
 import { Field } from "./RecordForm.jsx";
 import { AiStrip, Btn, IconBtn, PanelHead, SearchBox, Segmented, SideTheme, SlaTimer, Status } from "./ui.jsx";
 import DocViewer from "./DocViewer.jsx";
@@ -96,7 +97,7 @@ function FaxGroup({ k, label, items, forceOpen }) {
 const FIELD = { patientName: "Patient", dob: "DOB", drugName: "Medication", ndc: "NDC", "4548-4 / HbA1c": "HbA1c", requestType: "Requested", responseDue: "Response due", quantity: "Quantity", requested: "Requested", correlationId: "Reference", visitDate: "Visit date", daysRemaining: "Days' supply left", pickup: "Pickup", sender: "Sender", actionRequired: "Action required", loinc: "LOINC", value: "Result", sig: "Sig", message: "Message", collected: "Collected" };
 
 function Workbench({ item, page, width }) {
-  const { t, s, act, now, closeDoc, sendToPa, simulateReply, busy, resizeSide, openRecord } = useApp();
+  const { t, s, act, now, closeDoc, sendToPa, simulateReply, ai, busy, resizeSide, openRecord, backToRequest, flashCls } = useApp();
   const [json, setJson] = useState(false);
   const wide = width >= 500;
   const person = patientNamed(s.records, item.who);
@@ -104,6 +105,9 @@ function Workbench({ item, page, width }) {
   const unclear = item.fields.some((f) => f.v.includes("?") || !f.v.trim());
   const block = item.binds ? bindBlocker(s, item, now()) : null;
   const attached = item.status === "ATTACHED_TO_PA";
+  const request = requestOfFax(s.cases, REPLIES, item);
+  const out = item.dir === "OUTBOUND";
+  const sent = item.disposition === "DELIVERED";
   return (
     <section aria-label={item.title} className="ac-bench absolute inset-0 flex flex-col" style={{ backgroundColor: t.panel, zIndex: 5 }}>
       <div className="flex items-center gap-2 shrink-0" style={{ padding: "10px 12px", borderBottom: `1px solid ${t.border}` }}>
@@ -144,18 +148,21 @@ function Workbench({ item, page, width }) {
             {person && <div style={{ marginTop: 12 }}><Btn small icon={User} onClick={() => openRecord(person.id)}>{`Open ${person.name}`}</Btn></div>}
             {item.hitl && !item.verified && <p className="flex gap-2" style={{ margin: "12px 0 0", paddingLeft: 9, fontSize: 11, lineHeight: "16px", color: t.gap, ...bar(t, "gap") }}><AlertTriangle size={14} className="shrink-0" style={{ marginTop: 4 }} />Low OCR confidence. Compare each “?” with the fax, correct it, then mark verified.</p>}
             {item.corr && <ThreadStrip corr={item.corr} />}
-            {item.canReply && item.disposition === "DELIVERED" && item.status !== "RESOLVED" && <div style={{ marginTop: 12 }}><Btn small kind="demo" icon={Play} disabled={busy} onClick={() => simulateReply(item.id)}>Simulate clinic reply</Btn></div>}
           </div>
         </div>
       </div>
-      <footer className="shrink-0" style={{ padding: 12, borderTop: `1px solid ${t.border}`, backgroundColor: t.sub }}>
+      <footer data-flash="q:bench" className={`shrink-0 ${flashCls("q:bench")}`} style={{ padding: 12, borderTop: `1px solid ${t.border}`, backgroundColor: t.sub }}>
+        {ai && ai.where === "queue" && <div style={{ marginBottom: 8 }}><AiStrip ai={ai} /></div>}
+        {out && <p role="status" style={{ margin: "0 0 8px" }}><Status kind={item.disposition === "FAILED_FAX" ? "gap" : sent ? "ok" : "info"}>{item.disposition === "FAILED_FAX" ? "Not delivered" : !sent ? "Sending the fax" : item.status === "RESOLVED" ? "Reply received" : "Fax sent and delivered. Awaiting reply."}</Status></p>}
         {block && !attached && <p style={{ fontSize: 11, color: t.gap, margin: "0 0 8px" }}>{block}</p>}
         <div className="flex flex-wrap gap-2">
-          {item.binds && <Btn kind="primary" icon={attached ? Check : Send} disabled={busy || !!block} onClick={() => sendToPa(item.id)}>{attached ? "Attached to prior authorization" : "Attach to prior authorization"}</Btn>}
+          {item.canReply && sent && item.status !== "RESOLVED" && <Btn kind="demo" icon={Play} disabled={busy} onClick={() => simulateReply(item.id)}>Simulate clinic reply</Btn>}
+          {item.binds && <Btn kind="primary" icon={attached ? Check : Paperclip} disabled={busy || !!block} onClick={() => sendToPa(item.id)}>{attached ? "Attached to prior authorization" : "Attach to prior authorization"}</Btn>}
           {item.dir === "INBOUND" && !attached && item.status !== "RESOLVED" && <Btn icon={ShieldCheck} disabled={item.verified || unclear} onClick={() => act.verify(item.id)}>{item.verified ? "Verified" : "Mark verified"}</Btn>}
           {med && !med.removed && item.status !== "RESOLVED" && <Btn kind="primary" icon={RefreshCw} disabled={!!refillBlocker(s, med, now())} onClick={() => { act.refill(med); act.resolve(item.id); }}>{`Refill ${med.name}`}</Btn>}
           {item.splittable && <Btn icon={Scissors} onClick={() => act.split(item.id)}>Split document</Btn>}
           {!item.binds && item.dir === "INBOUND" && !attached && <Btn icon={Check} disabled={item.status === "RESOLVED"} onClick={() => act.resolve(item.id)}>{item.status === "RESOLVED" ? "Complete" : "Mark complete"}</Btn>}
+          {request && <Btn disabled={busy} onClick={() => backToRequest(request)}>Back to prior authorization</Btn>}
         </div>
       </footer>
     </section>

@@ -34,6 +34,8 @@ export default function Workspace({ onReset, wasReset }) {
   const [view, setView] = useState("host");
   const [hostTab, setHostTab] = useState("orders");
   const [bench, setBench] = useState(null);
+  /* The criteria a fax was just attached to. They stay open so the document can be seen. */
+  const [attached, setAttached] = useState(null);
   const [record, setRecord] = useState(false);
   /* Opened items and forms, the last one on top. Back closes the top one. */
   const [pages, setPages] = useState([]);
@@ -98,11 +100,11 @@ export default function Workspace({ onReset, wasReset }) {
   const resizeSide = (which, pct, solo) => applySide(which, { pct: clampPct(pct), open: true }, solo);
   const expand = (which) => applySide(which, { open: true });
   const fold = (which) => applySide(which, { open: false });
-  const reveal = (v) => {
-    const which = { queue: "left", pa: "right" }[v];
-    if (narrow) setView(v);
-    else if (!sideNow.current[which].open) applySide(which, { open: true }, true);
-  };
+  const SIDE_OF = { queue: "left", pa: "right" };
+  /* Hands over to one panel and closes the other, for steps that move the work between them. */
+  const goTo = (v) => (narrow ? setView(v) : applySide(SIDE_OF[v], { open: true }, true));
+  /* Makes sure a panel can be seen. If it already is, nothing moves. */
+  const reveal = (v) => { if (narrow || !sideNow.current[SIDE_OF[v]].open) goTo(v); };
 
   /* Pulse an element and scroll only its own panel, never the embedding page. */
   const pulse = (key, wait = 60) => later(() => {
@@ -137,6 +139,8 @@ export default function Workspace({ onReset, wasReset }) {
     reveal("queue");
     setBench({ id, page });
   };
+  /* Opens a fax that may have been added a moment ago, so it is not looked up first. */
+  const goToFax = (id) => { goTo("queue"); setBench({ id, page: 1 }); };
   const closeDoc = () => { const id = bench.id; setBench(null); pulse(`q:${id}`); };
   const toTop = () => [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
   /* Opening a patient brings up their own prior authorizations, the most relevant one first. */
@@ -146,8 +150,9 @@ export default function Workspace({ onReset, wasReset }) {
     setTerm("");
     setPatientId(id);
     setRequestId(request);
+    setAttached(null);
     toTop();
-    if (request && !narrow) applySide("right", { open: true }, true);
+    if (request && !narrow) goTo("pa");
   };
   const closePatient = () => { setPatientId(null); setRequestId(null); setPages([]); fold("right"); };
   const openRequest = (id) => {
@@ -156,6 +161,8 @@ export default function Workspace({ onReset, wasReset }) {
     toTop();
     reveal("pa");
   };
+  /* From a fax back to the prior authorization it belongs to. */
+  const backToRequest = (id) => { openRequest(id); goTo("pa"); };
   const openHistory = (tab) => { setTerm(""); setPages([]); setHostTab(tab); setRecord(true); };
   const showPage = (page) => { setTerm(""); setPages((l) => [...l, page]); if (narrow) setView("host"); };
   /* Any record opens in the middle. A requested medication also brings up its prior authorization. */
@@ -204,24 +211,27 @@ export default function Workspace({ onReset, wasReset }) {
     if (block) { toast(block); return; }
     const target = item.request || MAIN;
     if (requestId !== target) openPatient(s.cases[target].patient, target);
-    reveal("pa");
+    setBench(null);
+    goTo("pa");
     if (paRef.current) paRef.current.scrollTo({ top: 0 });
     const n = item.binds.length;
     runAi("pa", ["Reading the fax...", "Checking payer criteria...", `Updated ${n} ${n === 1 ? "criterion" : "criteria"}`], 1300, () => {
       send({ type: "BIND", id });
+      setAttached({ request: target, criteria: item.binds.map((b) => b.crit) });
       pulse(`c:${item.binds[0].crit}`, 350);
     }, target);
   };
   const requestLab = () => runAi("pa", ["Preparing the fax...", "Fax ready to send"], 900, () => {
     send({ type: "REQUEST_LAB" });
-    pulse("q:OUT-201");
+    goToFax("OUT-201");
+    pulse("q:bench", 380);
     later(() => send({ type: "DISPOSITION", id: "OUT-201", to: "SENDING" }), 600);
-    later(() => { send({ type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }); toast("Fax delivered to the clinic (simulated)"); }, 1500);
+    later(() => send({ type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }), 1500);
   });
   const simulateReply = (id) => runAi("queue", ["Receiving a fax...", "Reading the fax...", "Reply matched to your request"], 1100, () => {
     send({ type: "REPLY", id });
-    pulse(`q:${REPLIES[id].item.id}`);
-    toast(REPLIES[id].toast);
+    goToFax(REPLIES[id].item.id);
+    pulse("q:bench", 380);
   });
   const sendFax = (draft) => {
     const id = `OUT-${300 + s.queue.filter((q) => /^OUT-3/.test(q.id)).length + 1}`;
@@ -259,7 +269,7 @@ export default function Workspace({ onReset, wasReset }) {
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
-    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion,
+    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion, goToFax, backToRequest, attached, pulse,
     sendToPa, requestLab, simulateReply, submitPa, act, setModal: openModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
 

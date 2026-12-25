@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, Copy, Eye, FileText, Loader2, Lock,
-  Play, Plus, Send, ShieldCheck, Stethoscope, X,
+  Paperclip, Plus, Printer, Send, ShieldCheck, Stethoscope, X,
 } from "lucide-react";
 import { code } from "../theme.js";
 import { useApp } from "../context.js";
@@ -111,18 +111,18 @@ const CRIT_LOOK = {
   AUTO_FILLED: ["ok", CheckCircle2], ATTESTED: ["ok", ShieldCheck], MISSING_DOC: ["gap", AlertTriangle], NEEDS_CLINICAL_ATTESTATION: ["gap", Lock],
 };
 
-/* Asking the clinic for proof: send the fax, play the reply, then add it. */
+/* Asking the clinic for proof. The fax itself is sent, answered and attached in Faxes. */
 function ClinicFax({ c }) {
-  const { t, s, requestLab, simulateReply, sendToPa, openDoc, busy } = useApp();
+  const { t, s, requestLab, sendToPa, goToFax, busy } = useApp();
   const out = s.queue.find((q) => q.id === c.fax);
   const reply = s.queue.find((q) => q.id === REPLIES[c.fax].item.id);
   if (reply) {
     return (
       <div className="flex flex-col gap-2">
-        <p style={{ margin: 0, fontSize: 12, lineHeight: "18px", color: t.text2 }}>The clinic replied: {fieldOf(reply, "value") ? `${fieldOf(reply, "value")}, collected ${niceDay(fieldOf(reply, "collected"))}` : fieldOf(reply, "drugName")}. Review the fax, then attach it.</p>
+        <p style={{ margin: 0, fontSize: 12, lineHeight: "18px", color: t.text2 }}>Reply received: {fieldOf(reply, "value") ? `${fieldOf(reply, "value")}, collected ${niceDay(fieldOf(reply, "collected"))}` : fieldOf(reply, "drugName")}.</p>
         <div className="flex flex-wrap gap-2">
-          <Btn kind="primary" icon={Check} disabled={busy} onClick={() => sendToPa(reply.id)}>Attach to request</Btn>
-          <Btn icon={Eye} onClick={() => openDoc(reply.id, 1)}>View fax</Btn>
+          <Btn kind="primary" icon={Paperclip} disabled={busy} onClick={() => sendToPa(reply.id)}>Attach reply</Btn>
+          <Btn onClick={() => goToFax(reply.id)}>Review in Faxes</Btn>
         </div>
       </div>
     );
@@ -131,8 +131,8 @@ function ClinicFax({ c }) {
   const ok = out.disposition === "DELIVERED";
   return (
     <div className="flex flex-col gap-2 items-start">
-      <Status kind={ok ? "ok" : "info"}>{ok ? "Request delivered to the clinic" : "Sending the request"}</Status>
-      {ok && <div className="flex flex-wrap gap-2"><Btn kind="demo" icon={Play} disabled={busy} onClick={() => simulateReply(out.id)}>Simulate clinic reply</Btn><Btn icon={Eye} onClick={() => openDoc(out.id, 1)}>View fax</Btn></div>}
+      <Status kind={ok ? "ok" : "info"}>{ok ? "Request delivered, awaiting reply" : "Sending the request"}</Status>
+      <Btn kind="primary" icon={Printer} onClick={() => goToFax(out.id)}>Open request in Faxes</Btn>
     </div>
   );
 }
@@ -148,9 +148,10 @@ function FixByHand({ link }) {
 
 /* The requirement to work on now is open. The rest are one line until selected. */
 function Requirement({ c, next }) {
-  const { t, req, cs, flashCls, followEvidence, setModal } = useApp();
+  const { t, req, cs, requestId, attached, flashCls, followEvidence, setModal } = useApp();
   const [pick, setPick] = useState(null);
-  const open = pick === null ? next : pick;
+  const fresh = !!attached && attached.request === requestId && attached.criteria.includes(c.id);
+  const open = pick === null ? next || fresh : pick;
   const [kind, Icon] = CRIT_LOOK[c.status];
   const todo = !isDone(c);
   const p = { margin: "0 0 12px", fontSize: 12, lineHeight: "18px", color: t.text2 };

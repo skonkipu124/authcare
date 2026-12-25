@@ -74,7 +74,6 @@ export const QUEUE = [
 /* What the clinic sends back when the demo plays a reply. `adds` is the record filed to the chart once staff accept the fax. */
 export const REPLIES = {
   "OUT-201": {
-    toast: "The clinic replied: HbA1c 8.1%",
     item: {
       id: "FAX-202", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "NEW", conf: 0.96, who: "Maya Alvarez",
       title: "Lab report: HbA1c", corr: CORR_MAYA, binds: [{ crit: "c3", page: 1 }],
@@ -83,7 +82,6 @@ export const REPLIES = {
     },
   },
   "FAX-108": {
-    toast: "The clinic replied with the rizatriptan records",
     item: {
       id: "FAX-203", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "NEW", conf: 0.95, who: "Priya Nair", request: "pa-nurtec",
       title: "Medication record: rizatriptan", corr: "CORR-82", binds: [{ crit: "c3", page: 1 }],

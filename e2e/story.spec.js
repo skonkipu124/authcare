@@ -26,8 +26,9 @@ const openMaya = (page) => patient(page, "Maya Alvarez").click();
 
 async function attachLab(page) {
   await button(page, "Request HbA1c from clinic").click();
-  await pa(page).getByRole("button", { name: "Simulate clinic reply" }).click();
-  await pa(page).getByRole("button", { name: "Attach to request" }).click();
+  const faxes = panel(page, "Faxes");
+  await faxes.getByRole("button", { name: "Simulate clinic reply" }).click();
+  await faxes.getByRole("button", { name: "Attach to prior authorization" }).click();
   await expect(guide(page)).toContainText("Step 4 of 6");
 }
 
@@ -177,6 +178,34 @@ test("the app shows one side panel at a time, and the user can open both", async
   await button(page, "Open prior authorization").click();
   await expect(closeFaxes).toBeVisible();
   await expect(closePa).toBeVisible();
+});
+
+test("a request goes out, comes back and is attached across the two panels", async ({ page }) => {
+  const faxes = panel(page, "Faxes");
+  await openMaya(page);
+  await button(page, "Request HbA1c from clinic").click();
+  await expect(faxes.getByText("Fax sent and delivered", { exact: false })).toBeVisible();
+  await expect(button(page, "Open prior authorization")).toBeVisible();
+  await button(page, "Back to prior authorization").click();
+  await expect(button(page, "Open faxes")).toBeVisible();
+  await expect(pa(page).getByText("Request delivered, awaiting reply")).toBeVisible();
+  await button(page, "Open request in Faxes").click();
+  await button(page, "Simulate clinic reply").click();
+  await expect(faxes.getByRole("heading", { name: "Lab report: HbA1c" })).toBeVisible();
+  await button(page, "Attach to prior authorization").click();
+  await expect(button(page, "Open faxes")).toBeVisible();
+  await expect(pa(page).getByRole("button", { name: "Clinic fax" })).toBeVisible();
+  await expect(pa(page).getByText("3 of 4 met")).toBeVisible();
+});
+
+test("records requested for another patient return to that patient", async ({ page }) => {
+  await openFaxes(page);
+  await button(page, /^Open Outside records request/).click();
+  await button(page, "Simulate clinic reply").click();
+  await button(page, "Attach to prior authorization").click();
+  await expect(pa(page).getByText("For Priya Nair", { exact: false })).toBeVisible();
+  await expect(pa(page).getByText("3 of 4 met")).toBeVisible();
+  await expect(button(page, "Open faxes")).toBeVisible();
 });
 
 test("an arrow bar resizes its panel by drag or keyboard, and closes only on a click", async ({ page }) => {

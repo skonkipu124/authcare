@@ -2,7 +2,7 @@ import { MAIN } from "../data/requests.js";
 import { isDone } from "../state/reducer.js";
 
 /* The guided path follows the case itself, so it stays right whichever button the visitor uses.
-   `target` is the element to pulse: a criterion (c1 to c4) or the panel footer. */
+   `target` is the element to pulse: a criterion (c1 to c4) or the panel footer. `fax` is the fax to work on in Faxes. */
 export const GUIDE_STEPS = 6;
 
 export function guideStep(s, requestId, patientId) {
@@ -30,8 +30,8 @@ export function guideStep(s, requestId, patientId) {
     default:
   }
   if (isDone(cs.criteria[2])) return { n: 4, target: "footer", text: "Only the prescriber attestation is left. Choose the clinical rationale and sign." };
-  if (reply) return { n: 3, target: "c3", text: "The clinic replied with a current HbA1c. Attach it to the request." };
-  if (out && out.disposition === "DELIVERED") return { n: 2, target: "c3", text: "The clinic has the request. Simulate its reply." };
+  if (reply) return { n: 3, fax: "FAX-202", text: "The clinic replied with a current HbA1c. Attach it to the prior authorization." };
+  if (out && out.disposition === "DELIVERED") return { n: 2, fax: "OUT-201", text: "The clinic has the request. Simulate its reply in Faxes." };
   if (out) return { n: 2, wait: true, text: "Sending the request to the clinic." };
   return { n: 1, target: "c3", text: "Mounjaro was rejected because the HbA1c on file is over 90 days old. Request a new result from the clinic." };
 }

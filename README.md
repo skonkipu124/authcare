@@ -8,6 +8,8 @@ AuthCare is an interactive demo of a prior authorization workspace that sits on 
 
 ## Try it
 
+**[Open the live demo](https://authcare.vercel.app)**
+
 A guide bar at the top of the app leads through the story in six steps:
 
 1. Request an updated HbA1c lab from the clinic.

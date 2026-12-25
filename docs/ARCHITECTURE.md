@@ -37,7 +37,7 @@ The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A 
 
 ## Layout
 
-At 960 px and wider, the patient area is the main software, with faxes on its left and prior authorization on its right. The small arrow in each side panel closes it to a narrow strip, and the strip opens it again. Open panels can be resized from 26% to 38%. Opening one past 35% folds the other. `caseId` is the selected patient; patients without a request have no entry in `state.cases`, so check `cs` before using it. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
+At 960 px and wider, the patient area is the main software, with faxes on its left and prior authorization on its right. Each side panel has a full-height arrow bar on its inner edge (`ArrowBar` in `Sidecar.jsx`). A click closes the panel to a narrow strip or opens it again. Dragging the bar, or pressing the left and right arrow keys on it, resizes an open panel from 26% to 38%. Opening one past 35% folds the other. `caseId` is the selected patient; patients without a request have no entry in `state.cases`, so check `cs` before using it. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
 
 ## Styling
 

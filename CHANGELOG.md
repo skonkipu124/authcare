@@ -2,7 +2,7 @@
 
 ## 1.2.0 (2026-12-25)
 
-- The white patient area is the main software, with a pale blue Faxes panel and a pale green Prior authorization panel that open and close around it
+- The white patient area is the main software, with a pale blue Faxes panel and a pale green Prior authorization panel that open and close around it with a full-height arrow bar
 - Faxes are grouped by importance, replacing the intake queue and its filter buttons
 - Patient search, a patient list, five more synthetic patients and a history for each one
 - Plain wording throughout, such as "What the insurer needs" in place of "Formulary criteria"

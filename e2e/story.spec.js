@@ -108,6 +108,27 @@ test("the arrows close and open each side panel", async ({ page }) => {
   await expect(button(page, "Fax the clinic for a new test")).toBeVisible();
 });
 
+test("an arrow bar resizes its panel by drag or keyboard, and closes only on a click", async ({ page }) => {
+  const panel = page.getByRole("complementary", { name: "Faxes" });
+  const bar = button(page, "Close faxes");
+  const width = async () => Math.round((await panel.boundingBox()).width);
+  const start = await width();
+  const b = await bar.boundingBox();
+  await page.mouse.move(b.x + 14, b.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 36, b.y + 100, { steps: 4 });
+  await page.mouse.up();
+  await expect(bar).toBeVisible();
+  await expect.poll(width).toBe(start - 50);
+  await bar.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(width).toBeGreaterThan(start - 50);
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Open faxes")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar).toBeFocused();
+});
+
 test("evidence opens the right part of the patient record", async ({ page }) => {
   await button(page, "All patients").click();
   await button(page, /^Tried metformin first/).click();

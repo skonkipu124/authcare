@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Search, X } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, Loader2, Search, X } from "lucide-react";
 import { mono, clock, EASE, SIDE, cssVars } from "../theme.js";
 import { Ctx, useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
@@ -16,17 +16,13 @@ export function SideTheme({ side, children }) {
   return <Ctx.Provider value={{ ...app, t: SIDE[side] }}><div className="h-full" style={cssVars(SIDE[side])}>{children}</div></Ctx.Provider>;
 }
 
-/* Side panel header. The small arrow sits on the edge that faces the patient area. */
-export function PanelHead({ side, icon: Icon, title, onClose }) {
+/* Side panel header. Opening and closing belongs to the arrow bar in Sidecar. */
+export function PanelHead({ icon: Icon, title }) {
   const { t } = useApp();
-  const left = side === "left";
-  const arrow = onClose && <IconBtn icon={left ? ChevronLeft : ChevronRight} label={`Close ${title.toLowerCase()}`} style={{ width: 30, height: 30, borderColor: t.strong, color: t.text }} onClick={onClose} />;
   return (
-    <header className="shrink-0 flex items-center gap-3" style={{ height: 52, padding: left ? "0 12px 0 16px" : onClose ? "0 16px 0 12px" : "0 16px", backgroundColor: t.head, color: t.text }}>
-      {!left && arrow}
+    <header className="shrink-0 flex items-center gap-3" style={{ height: 52, padding: "0 16px", backgroundColor: t.head, color: t.text }}>
       <Icon size={18} color={t.accent} aria-hidden="true" className="shrink-0" />
       <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 16 }}>{title}</h2>
-      {left && arrow}
     </header>
   );
 }

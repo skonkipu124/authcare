@@ -234,11 +234,11 @@ function Request({ width }) {
   </>;
 }
 
-function PriorAuth({ width, narrow }) {
-  const { t, cs, fold } = useApp();
+function PriorAuth({ width }) {
+  const { t, cs } = useApp();
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead side="right" icon={ClipboardCheck} title="Prior authorization" onClose={narrow ? null : () => fold("right")} />
+      <PanelHead icon={ClipboardCheck} title="Prior authorization" />
       {cs ? <Request width={width} /> : <NoRequest />}
     </div>
   );

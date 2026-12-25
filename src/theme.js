@@ -63,8 +63,7 @@ html, body { margin: 0; }
 .ac-press { transition: transform 140ms ${EASE}, background-color 180ms, border-color 180ms, color 180ms, box-shadow 180ms; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
-.ac-rail { transition: filter 180ms; }
-.ac-rail:hover { filter: brightness(.96); }
+.ac-bar:hover .ac-arrow { background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }
 .ac-row { position: relative; transition: background-color 180ms; }
 .ac-row:hover { background-color: var(--ac-sub); }
@@ -75,7 +74,6 @@ html, body { margin: 0; }
 .ac-tabs::-webkit-scrollbar { display: none; }
 .ac-find:focus-within { outline: 2px solid var(--ac-accent); outline-offset: 1px; }
 .ac-root .ac-find input:focus-visible { outline: none; }
-.ac-handle:hover .ac-grip, .ac-handle:focus-visible .ac-grip { background-color: var(--ac-accent) !important; color: var(--ac-ink) !important; }
 @keyframes acShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes acSpin { to { transform: rotate(360deg); } }
 @keyframes acFade { from { opacity: 0; } }

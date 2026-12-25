@@ -157,8 +157,8 @@ function Workbench({ item, page, width }) {
   );
 }
 
-function Faxes({ width, narrow }) {
-  const { t, s, bench, ai, queueRef, fold } = useApp();
+function Faxes({ width }) {
+  const { t, s, bench, ai, queueRef } = useApp();
   const [dir, setDir] = useState("ALL");
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
@@ -166,7 +166,7 @@ function Faxes({ width, narrow }) {
   const item = bench && s.queue.find((i) => i.id === bench.id);
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead side="left" icon={Printer} title="Faxes" onClose={narrow ? null : () => fold("left")} />
+      <PanelHead icon={Printer} title="Faxes" />
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div className="shrink-0 flex flex-col gap-3" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
           <SearchBox id="fax-search" label="Search faxes" value={q} onChange={setQ} />

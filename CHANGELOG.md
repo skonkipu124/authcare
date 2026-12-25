@@ -4,9 +4,10 @@
 
 Color and type. The layout, workflow and data are unchanged.
 
-- Color marks place: blue for intake, teal for prior authorization and main actions, a warm avatar for the patient
-- Color marks meaning: green is done, amber needs work, red is urgent, always with words or an icon
-- The criterion to work on next has an amber background
+- Five-color palette: Pacific for headers and main actions, Daydream for intake, Treehouse for done, Bubblegum for needs work, Sunkissed for urgent
+- Status is always repeated in words or an icon
+- The criterion to work on next has a pale pink background
+- Dark mode is removed
 - Inter replaces the system typeface; monospace is kept for JSON and fax headers
 
 ## 1.0.0 (2026-12-25)

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Compass, History, Info, Moon, RotateCcw, Stethoscope, Sun } from "lucide-react";
+import { Compass, History, Info, RotateCcw, Stethoscope } from "lucide-react";
 import { useApp } from "../context.js";
 import { CASES } from "../data/fixtures.js";
 import { tone } from "../lib/labels.js";
@@ -17,7 +17,7 @@ function RegChip({ tiny }) {
   );
 }
 
-function Bar({ width, narrow, isDark, setDark, onReset }) {
+function Bar({ width, narrow, onReset }) {
   const { t, s, caseId, switchCase, mode, setMode, setModal, setAuditOpen, guide, setGuide } = useApp();
   const roomy = width >= 1240;
   const tiny = width < 460;
@@ -36,7 +36,6 @@ function Bar({ width, narrow, isDark, setDark, onReset }) {
           {roomy ? <Btn small icon={Stethoscope} onClick={() => setModal(true)} style={{ height: 32 }}>Prescriber View</Btn> : <IconBtn icon={Stethoscope} label="Prescriber View" onClick={() => setModal(true)} />}
           <IconBtn icon={History} label="Audit Log" badge={s.audit.length} onClick={() => setAuditOpen(true)} />
           {!guide && <IconBtn icon={Compass} label="Show guide" onClick={() => setGuide(true)} />}
-          <IconBtn icon={isDark ? Sun : Moon} label={isDark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => setDark(!isDark)} />
           <IconBtn icon={RotateCcw} label="Reset Demo" onClick={onReset} />
         </div>
       </div>

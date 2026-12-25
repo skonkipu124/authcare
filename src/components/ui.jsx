@@ -4,16 +4,17 @@ import { mono, clock, EASE, cssVars } from "../theme.js";
 import { Ctx, useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
 
-/* Dark teal header. Everything inside reads the header tokens, so shared controls keep their contrast. */
+/* Pacific header. Everything inside reads the header tokens, so shared controls keep their contrast. */
 export function BarTheme({ children }) {
   const app = useApp();
   return <Ctx.Provider value={{ ...app, t: app.t.bar }}><div style={cssVars(app.t.bar)}>{children}</div></Ctx.Provider>;
 }
 
-/* Icon on a tinted square, colored by meaning. */
+/* Icon on a solid square, colored by meaning. */
 export function Tile({ kind, icon: Icon, size = 28, label }) {
   const { t } = useApp();
-  return <span className="inline-flex items-center justify-center shrink-0" style={{ ...tone(t, kind), width: size, height: size, borderRadius: 7 }}><Icon size={Math.round(size * 0.57)} aria-label={label} aria-hidden={label ? undefined : "true"} /></span>;
+  const [backgroundColor, color] = t.tile[kind];
+  return <span className="inline-flex items-center justify-center shrink-0" style={{ color, backgroundColor, width: size, height: size, borderRadius: 7 }}><Icon size={Math.round(size * 0.57)} aria-label={label} aria-hidden={label ? undefined : "true"} /></span>;
 }
 
 export function Chip({ kind = "plain", icon: Icon, children, onClick, title, code }) {

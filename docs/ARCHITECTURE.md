@@ -4,9 +4,9 @@ AuthCare is a static single-page app. State lives in memory, and a reload or **R
 
 ```
 src/
-  App.jsx              Root. Remounts the workspace on reset and keeps the theme.
+  App.jsx              Root. Remounts the workspace on reset.
   Workspace.jsx        Layout, panel sizing, timers and actions
-  theme.js             Light and dark color tokens, fonts and global CSS
+  theme.js             Color tokens, fonts and global CSS
   context.js           Shares workspace state with components
   components/          One file per panel or surface, plus shared controls in ui.jsx
   data/fixtures.js     All synthetic patients, documents and codes
@@ -39,4 +39,4 @@ At 960 px and wider, both panels sit over the chart and can be resized from 26% 
 
 ## Styling
 
-Tailwind handles layout and spacing. Colors come from `THEMES` in `theme.js` through inline styles, so do not use Tailwind's `dark:` classes. Blue marks intake, teal marks prior authorization and main actions, and green, amber and red mean done, needs work and urgent. Always pair a status color with words or an icon. The dark headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.
+Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: Pacific for headers and main actions, Daydream for intake and information, Treehouse for done, Bubblegum for needs work and Sunkissed for urgent. Small text uses a darker shade of the same hue where the brand color is too light. Always pair a status color with words or an icon. The Pacific headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.

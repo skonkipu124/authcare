@@ -1,6 +1,6 @@
 /* Tones and readable labels */
 /* 3px semantic bar on the left edge of a flat row. */
-export const bar = (t, name) => ({ borderLeft: `3px solid ${name ? tone(t, name).color : "transparent"}` });
+export const bar = (t, name) => ({ borderLeft: `3px solid ${name ? t.edge[name] : "transparent"}` });
 
 /* Readable names for enum codes. The codes stay in chip tooltips, the FHIR JSON and the audit log. */
 const LABEL = {
@@ -10,7 +10,7 @@ const LABEL = {
 export const human = (code) => LABEL[code] || code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 
 export const tone = (t, name) => ({
-  ok: { color: t.ok, backgroundColor: t.okBg }, gap: { color: t.gap, backgroundColor: t.gapBg }, bad: { color: t.bad, backgroundColor: t.badBg },
+  ok: { color: t.ok, backgroundColor: t.okBg }, gap: { color: t.gap, backgroundColor: t.gapBg }, bad: { color: t.badInk, backgroundColor: t.badFill },
   info: { color: t.info, backgroundColor: t.infoBg }, accent: { color: t.accent, backgroundColor: t.accentBg }, plain: { color: t.text2, backgroundColor: t.sub },
 }[name]);
 

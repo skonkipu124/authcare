@@ -4,7 +4,7 @@ import { QUEUE } from "../data/fixtures.js";
 import { MAIN, REQUESTS } from "../data/requests.js";
 import { coverageOf, orderOf, problems, recordsOf, requestsOf } from "../lib/records.js";
 import { buildFhir, patientBundle } from "../lib/fhir.js";
-import { appealBy, authOf, nextStep, relevantRequest, renewalDue, worklist } from "../lib/worklist.js";
+import { appealBy, authOf, inLevel, nextStep, relevantRequest, renewalDue, requestStatus, worklist } from "../lib/worklist.js";
 import { guideStep } from "../lib/guide.js";
 import { PATIENTS } from "../data/patients.js";
 import { historyOf } from "../lib/history.js";
@@ -206,24 +206,32 @@ describe("the specialist's work", () => {
   const go = (caseId, to) => ({ type: "MOVE", caseId, to, role: "Tech", action: "test" });
   const next = (n, id) => nextStep(n, n.cases[id], BASE);
 
-  it("sorts every request into one group", () => {
-    const groups = Object.fromEntries(Object.keys(s.cases).map((id) => [id, next(s, id).group]));
-    expect(groups).toEqual({
-      "pa-mounjaro": "action", "pa-tretinoin": "approved", "pa-repatha": "action", "pa-ozempic": "approved", "pa-jardiance": "action", "pa-symbicort": "action",
-      "pa-nurtec": "action", "pa-aimovig": "action", "pa-eliquis": "action", "pa-humira": "payer", "pa-mri-wrist": "action",
+  it("gives every request one level", () => {
+    const levels = Object.fromEntries(Object.keys(s.cases).map((id) => [id, next(s, id).level]));
+    expect(levels).toEqual({
+      "pa-mounjaro": "work", "pa-tretinoin": "done", "pa-repatha": "urgent", "pa-ozempic": "done", "pa-jardiance": "ready", "pa-symbicort": "work",
+      "pa-nurtec": "wait", "pa-aimovig": "work", "pa-eliquis": "work", "pa-humira": "wait", "pa-mri-wrist": "ready",
     });
   });
   it("lists every request by priority, each with its next step", () => {
     const list = worklist(s, BASE);
-    expect(list.map((w) => w.cs.id).slice(0, 5)).toEqual(["pa-repatha", "pa-jardiance", "pa-mri-wrist", "pa-nurtec", "pa-mounjaro"]);
+    expect(list.map((w) => w.cs.id).slice(0, 4)).toEqual(["pa-repatha", "pa-jardiance", "pa-mri-wrist", "pa-mounjaro"]);
     expect(list.length).toBe(Object.keys(s.cases).length);
     expect(list.every((w) => w.text && w.how)).toBe(true);
     const n = run(s, { type: "PRIORITY", caseId: "pa-mri-wrist", to: "expedited" });
     expect(worklist(n, BASE)[1].cs.id).toBe("pa-mri-wrist");
   });
+  it("shows one color and label for each level", () => {
+    const status = (n, id) => requestStatus(n, n.cases[id], BASE);
+    expect(["pa-repatha", "pa-jardiance", "pa-nurtec", "pa-eliquis", "pa-ozempic"].map((id) => status(s, id))).toEqual([
+      ["bad", "Information requested"], ["info", "Ready to submit"], ["plain", "Awaiting records"], ["gap", "Renewal due"], ["ok", "Approved"],
+    ]);
+    expect(status(run(s, { type: "P2P", caseId: "pa-symbicort" }), "pa-symbicort")).toEqual(["plain", "Denied"]);
+    expect([inLevel(s, "pt-lee", BASE, "done"), inLevel(s, "pt-lee", BASE, "work")]).toEqual([true, false]);
+  });
   it("answers the payer's question and hands the request back to the payer", () => {
     const n = run(s, { type: "RESPOND", id: "FAX-102" });
-    expect(next(n, "pa-repatha").group).toBe("payer");
+    expect(next(n, "pa-repatha").level).toBe("wait");
     expect(n.queue[0]).toMatchObject({ dir: "OUTBOUND", request: "pa-repatha", status: "RESOLVED" });
     expect(run(n, { type: "RESPOND", id: "FAX-102" })).toBe(n);
   });
@@ -237,7 +245,7 @@ describe("the specialist's work", () => {
     const tell = (who) => ({ type: "NOTIFY", caseId: "pa-repatha", who });
     expect(run(s, tell("patient"))).toBe(s);
     const n = run(s, go("pa-repatha", "APPROVED"), tell("pharmacy"), tell("patient"));
-    expect(next(n, "pa-repatha")).toMatchObject({ group: "approved", text: "Valid through Dec 8, 2027" });
+    expect(next(n, "pa-repatha")).toMatchObject({ level: "done", text: "Valid through Dec 8, 2027" });
     expect(run(n, tell("patient"))).toBe(n);
     expect(recordsOf(n.records, "pt-chen", "visit")).toEqual(recordsOf(s.records, "pt-chen", "visit"));
   });

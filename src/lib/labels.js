@@ -18,7 +18,6 @@ export const tone = (t, name) => ({
 
 export const STEPS = ["DRAFT", "MISSING_DOCS", "READY_TO_SUBMIT", "SUBMITTED", "PENDING_PAYER", "DECISION"];
 export const STEP_LABEL = { DRAFT: "Draft", MISSING_DOCS: "Docs needed", READY_TO_SUBMIT: "Ready", SUBMITTED: "Submitted", PENDING_PAYER: "Pending", APPROVED: "Approved", DENIED: "Denied", APPEAL: "Appeal", DECISION: "Decision" };
-export const FSM_TONE = { DRAFT: "plain", MISSING_DOCS: "gap", READY_TO_SUBMIT: "info", SUBMITTED: "info", PENDING_PAYER: "info", APPROVED: "ok", DENIED: "bad", APPEAL: "gap" };
 /* How each step reads in a patient's history. */
 export const STEP_NEWS = { DRAFT: "Prior authorization started", MISSING_DOCS: "Prior authorization needs documentation", READY_TO_SUBMIT: "Prior authorization ready to submit", SUBMITTED: "Prior authorization submitted", PENDING_PAYER: "Prior authorization pending with payer", APPROVED: "Prior authorization approved", DENIED: "Prior authorization denied", APPEAL: "Appeal started" };
 export const ROLE = { "System OCR": "System", "FHIR Adapter": "System", Tech: "PA specialist", Prescriber: "Provider" };

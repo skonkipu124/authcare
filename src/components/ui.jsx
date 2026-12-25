@@ -31,7 +31,13 @@ export function PanelHead({ icon: Icon, title, detail, children }) {
 /* Dot plus words: a quieter status than a filled label. */
 export function Status({ kind, children }) {
   const { t } = useApp();
-  return <span className="inline-flex items-center gap-2 font-medium" style={{ fontSize: 11, lineHeight: "16px", color: kind === "plain" ? t.text2 : tone(t, kind === "bad" ? "gap" : kind).color }}><span aria-hidden="true" className="rounded-full shrink-0" style={{ width: 7, height: 7, backgroundColor: kind === "gap" ? t.edge.bad : t.edge[kind] || t.strong }} />{children}</span>;
+  return <span className="inline-flex items-center gap-2 font-medium" style={{ fontSize: 11, lineHeight: "16px", color: kind === "plain" ? t.text2 : t[kind] }}><span aria-hidden="true" className="rounded-full shrink-0" style={{ width: 7, height: 7, backgroundColor: t.edge[kind] }} />{children}</span>;
+}
+
+/* The bar at the start of a row, in the color of its status. The words beside it say the same. */
+export function LevelBar({ kind }) {
+  const { t } = useApp();
+  return <span aria-hidden="true" data-level={kind} className="absolute" style={{ left: 7, top: 8, bottom: 8, width: 5, borderRadius: 3, backgroundColor: t.edge[kind] }} />;
 }
 
 /* Icon on a solid square, colored by meaning. */

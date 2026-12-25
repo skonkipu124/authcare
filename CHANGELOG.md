@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Every patient row and prior authorization has a color bar: red for urgent, blue for ready to submit, orange for needs work, gray for waiting and green for complete. The status beside it uses the same color.
+- The patient filters are now these five levels, so they also explain the colors. The worklist is grouped the same way.
+- Fax groups and urgent labels use the same colors.
+
 ## 1.8.1
 
 - Both panel names on the sign-in page are the same size.

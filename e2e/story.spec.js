@@ -191,7 +191,7 @@ test("prior authorization follows the open patient, and faxes do not", async ({ 
   await expect(pa(page).getByText("No prior authorizations")).toBeVisible();
   expect(await faxes.count()).toBe(count);
   await patient(page, "Hannah Lee").click();
-  await expect(pa(page).getByRole("region", { name: "Needs action" })).toBeVisible();
+  await expect(pa(page).getByRole("region", { name: "Needs work" })).toBeVisible();
 });
 
 test("a patient can be found and their full history read", async ({ page }) => {
@@ -218,11 +218,11 @@ test("the arrows open and close each side panel", async ({ page }) => {
   await openFaxes(page);
   await expect(button(page, /^Open Payer request/)).toBeVisible();
   await button(page, "Open prior authorization").click();
-  await expect(pa(page).getByRole("region", { name: "Needs action" })).toBeVisible();
+  await expect(pa(page).getByRole("region", { name: "Needs work" })).toBeVisible();
   await button(page, "Close faxes").click();
   await expect(button(page, /^Open Payer request/)).toBeHidden();
   await button(page, "Close prior authorization").click();
-  await expect(pa(page).getByRole("region", { name: "Needs action" })).toBeHidden();
+  await expect(pa(page).getByRole("region", { name: "Needs work" })).toBeHidden();
 });
 
 test("the app shows one side panel at a time, and the user can open both", async ({ page }) => {
@@ -321,20 +321,34 @@ const rows = (page) => page.getByRole("list", { name: "Patients" }).getByRole("l
 test("the list shows what to work on next", async ({ page }) => {
   await expect(patient(page, "Maya Alvarez")).toContainText("Missing: Recent HbA1c");
   await expect(patient(page, "Walter Briggs")).toContainText("Renew by Jan 14, 2027");
-  await button(page, /^With payer/).click();
-  await expect(rows(page)).toHaveCount(1);
+  await button(page, /^Waiting/).click();
+  await expect(rows(page)).toHaveCount(2);
   await patient(page, "Elena Rossi").click();
   await expect(pa(page).getByRole("button", { name: /^Humira/ }).first()).toHaveAttribute("aria-pressed", "true");
   await button(page, "All 8").click();
   await expect(rows(page)).toHaveCount(8);
 });
 
+test("a color bar shows how each patient stands, and follows the work", async ({ page }) => {
+  await expect(page.getByTitle("7 need action")).toBeVisible();
+  const bar = (name) => rows(page).filter({ hasText: name }).locator("[data-level]");
+  const levels = { "Marcus Chen": "bad", "Grace Thompson": "info", "Maya Alvarez": "gap", "Hannah Lee": "ok" };
+  for (const [name, level] of Object.entries(levels)) await expect(bar(name)).toHaveAttribute("data-level", level);
+  await patient(page, "Grace Thompson").click();
+  await pa(page).getByRole("button", { name: "Submit to payer" }).click();
+  await expect(bar("Grace Thompson")).toHaveAttribute("data-level", "plain");
+  await patient(page, "Grace Thompson").click();
+  await button(page, /^Urgent/).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Respond to payer today");
+});
+
 test("with no patient open, prior authorization lists every request by priority", async ({ page }) => {
   await button(page, "Open prior authorization").click();
-  const todo = pa(page).getByRole("region", { name: "Needs action" }).getByRole("listitem");
+  const todo = pa(page).getByRole("listitem");
   await expect(todo.first()).toContainText("Marcus Chen");
   await expect(todo.first()).toContainText("Respond to payer today");
-  await expect(pa(page).getByRole("region", { name: "Approved" })).toContainText("Nothing left to do");
+  await expect(pa(page).getByRole("region", { name: "Complete" })).toContainText("Nothing left to do");
   await todo.filter({ hasText: "Aimovig" }).getByRole("button").click();
   await expect(patient(page, "Priya Nair")).toHaveAttribute("aria-expanded", "true");
   await expect(button(page, "Start appeal")).toBeVisible();

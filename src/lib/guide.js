@@ -11,7 +11,7 @@ export function guideStep(s, requestId, patientId) {
   if (requestId !== MAIN) {
     const begun = s.queue.some((q) => q.id === "OUT-201");
     if (!patientId && !begun) return { n: 1, open: true, text: "Start with Maya Alvarez. Her Mounjaro needs prior authorization." };
-    if (cs.fsm === "APPROVED" && followUps(cs).every((f) => f.at)) return { end: true, text: "Maya's request is closed. Filter the patients by Needs action to pick up the next one." };
+    if (cs.fsm === "APPROVED" && followUps(cs).every((f) => f.at)) return { end: true, text: "Maya's request is closed. The color bars show which patient to pick up next." };
     return { other: true, text: begun ? "Go back to Maya Alvarez to carry on with her Mounjaro request." : "Look around, or open Maya Alvarez to follow the seven steps." };
   }
   const out = s.queue.find((q) => q.id === "OUT-201");
@@ -27,7 +27,7 @@ export function guideStep(s, requestId, patientId) {
       return { n: 6, target: "footer", text: "Denied. Request a peer-to-peer review, or start the appeal." };
     case "APPROVED":
       if (followUps(cs).some((f) => !f.at)) return { n: 7, target: "footer", text: "Approved. Notify the pharmacy and the patient to close the request." };
-      return { end: true, text: "Approved, and everyone is notified. Next, filter the patients by Needs action and pick up another request." };
+      return { end: true, text: "Approved, and everyone is notified. Close the patient, and the color bars show who to pick up next." };
     case "APPEAL":
       return { end: true, text: "Appeal started. Reset the demo to try the approval, or open the audit log to see every step." };
     default:

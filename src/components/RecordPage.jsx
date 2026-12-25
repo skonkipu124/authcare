@@ -3,16 +3,16 @@ import { Ban, Check, ChevronRight, ClipboardCheck, Code, Copy, Pencil, Plus, Ref
 import { code } from "../theme.js";
 import { useApp } from "../context.js";
 import { clockTime, isoDay, niceDay } from "../lib/time.js";
-import { FSM_TONE, human } from "../lib/labels.js";
+import { requestStatus } from "../lib/worklist.js";
 import { TYPES, canRequest, detailOf, orderOf, recordsOf, requestFor, requestsOf, testsNamed, titleOf } from "../lib/records.js";
 import { patientBundle, recordToFhir } from "../lib/fhir.js";
 import { refillBlocker, removalBlocker } from "../state/reducer.js";
 import { Btn, Status } from "./ui.jsx";
 
 /* The one status shown beside a record. A requested medication takes it from its request. */
-export function statusOf(r, cases) {
-  const cs = canRequest(r) && r.status === "Active" && requestFor(cases, r.id);
-  if (cs) return [FSM_TONE[cs.fsm], human(cs.fsm)];
+export function statusOf(r, s, now) {
+  const cs = canRequest(r) && r.status === "Active" && requestFor(s.cases, r.id);
+  if (cs) return requestStatus(s, cs, now);
   switch (r.type) {
     case "med": case "service": case "condition": case "coverage": return [r.status === "Active" ? "ok" : "plain", r.status];
     case "test": return [r.flag === "Abnormal" ? "gap" : "ok", r.flag];
@@ -36,7 +36,7 @@ export function Row({ title, sub, status, onClick, on }) {
 }
 export function RecordRow({ r, on }) {
   const { s, now, openRecord } = useApp();
-  return <Row title={titleOf(r)} sub={detailOf(r, now())} status={statusOf(r, s.cases)} on={on} onClick={() => openRecord(r.id)} />;
+  return <Row title={titleOf(r)} sub={detailOf(r, now())} status={statusOf(r, s, now())} on={on} onClick={() => openRecord(r.id)} />;
 }
 
 export function Section({ title, add, empty, children }) {
@@ -57,9 +57,10 @@ export function AddBtn({ type, label = "Add", preset }) {
 }
 
 /* What this record is tied to elsewhere in the data. */
-function linksOf(r, { records, cases, queue }, go) {
+function linksOf(r, s, now, go) {
+  const { records, cases, queue } = s;
   const rec = (x) => x && !x.removed && { key: x.id, title: titleOf(x), sub: TYPES[x.type].one, open: () => go.openRecord(x.id) };
-  const pa = (cs, sub) => ({ key: cs.id, title: `${orderOf(records, cs).brief} prior authorization`, sub, status: [FSM_TONE[cs.fsm], human(cs.fsm)], open: () => go.openRequest(cs.id) });
+  const pa = (cs, sub) => ({ key: cs.id, title: `${orderOf(records, cs).brief} prior authorization`, sub, status: requestStatus(s, cs, now), open: () => go.openRequest(cs.id) });
   const out = [];
   if (canRequest(r)) {
     const cs = requestFor(cases, r.id);
@@ -120,14 +121,14 @@ function Note({ children }) {
 
 /* Any record, opened: what it says, what can be done, what it is connected to and what changed. */
 export default function RecordPage({ id }) {
-  const { t, s, openRecord, openRequest, openDoc, openHistory } = useApp();
+  const { t, s, now, openRecord, openRequest, openDoc, openHistory } = useApp();
   const [raw, setRaw] = useState(false);
   const top = useRef(null);
   useEffect(() => { top.current.focus({ preventScroll: true }); }, []);
   const r = s.records[id];
   const def = TYPES[r.type];
-  const status = statusOf(r, s.cases);
-  const links = linksOf(r, s, { openRecord, openRequest, openDoc });
+  const status = statusOf(r, s, now());
+  const links = linksOf(r, s, now(), { openRecord, openRequest, openDoc });
   const changes = s.audit.filter((e) => e.entity === id).slice(-6).reverse();
   const show = (f) => (f.kind === "date" ? r[f.k] && niceDay(r[f.k]) : f.kind === "condition" ? (s.records[r[f.k]] || {}).name : r[f.k]);
   const facts = [...(r.fullName ? [["Drug name", r.fullName]] : []), ...def.fields.map((f) => [f.label, show(f)]), ...(r.ndc ? [["NDC", r.ndc]] : [])].filter(([, v]) => v);

@@ -26,7 +26,7 @@ const GROUPS = [
   ["waiting", "Awaiting reply", (q) => !isDoneFax(q) && q.dir === "OUTBOUND"],
   ["done", "Completed", isDoneFax],
 ];
-const groupTone = { urgent: "bad", todo: "info", waiting: "plain", done: "ok" };
+const groupTone = { urgent: "bad", todo: "gap", waiting: "plain", done: "ok" };
 
 function OutboundStatus({ item }) {
   const { now } = useApp();
@@ -85,7 +85,7 @@ function FaxGroup({ k, label, items, forceOpen }) {
   return (
     <section aria-label={label} className="shrink-0" style={{ borderBottom: `1px solid ${t.border}`, paddingBottom: shown ? 4 : 0 }}>
       <button type="button" aria-expanded={shown} onClick={() => setOpen(!open)} className="w-full flex items-center gap-2 text-left" style={{ padding: shown ? "10px 16px 4px" : "10px 16px", outlineOffset: -2, fontSize: 12, color: t.text }}>
-        <span aria-hidden="true" className="rounded-full" style={{ width: 8, height: 8, backgroundColor: t.edge[groupTone[k]] || t.strong }} />
+        <span aria-hidden="true" className="rounded-full" style={{ width: 8, height: 8, backgroundColor: t.edge[groupTone[k]] }} />
         <span className="font-semibold">{label}</span><span style={{ color: t.text2 }}>{items.length}</span>
         <ChevronDown size={15} color={t.muted} className="ml-auto" aria-hidden="true" style={{ transform: shown ? "none" : "rotate(-90deg)", transition: "transform 200ms" }} />
       </button>

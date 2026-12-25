@@ -4,11 +4,11 @@ import { useApp } from "../context.js";
 import { ageOn, monthOf, niceDay } from "../lib/time.js";
 import { HISTORY_KINDS, historyOf } from "../lib/history.js";
 import { TYPES, coverageOf, findRecords, orderOf, recordsOf, titleOf } from "../lib/records.js";
-import { WORK_FILTERS, authOf, nextStep, relevantRequest, renewalDue } from "../lib/worklist.js";
-import { human, tone, FSM_TONE } from "../lib/labels.js";
+import { WORK_FILTERS, authOf, inLevel, nextStep, relevantRequest, renewalDue, requestStatus } from "../lib/worklist.js";
+import { tone } from "../lib/labels.js";
 import RecordForm from "./RecordForm.jsx";
 import RecordPage, { AddBtn, RecordRow, Row, Section, statusOf } from "./RecordPage.jsx";
-import { Btn, SearchBox, Status } from "./ui.jsx";
+import { Btn, LevelBar, SearchBox, Status } from "./ui.jsx";
 
 /* Middle panel: the patient list, one patient's record, or one opened item. */
 
@@ -47,9 +47,9 @@ function Overview() {
   </>;
 }
 
-function FilterChip({ on, onClick, children }) {
+function FilterChip({ on, onClick, mark, children }) {
   const { t } = useApp();
-  return <button type="button" aria-pressed={on} onClick={onClick} className="ac-press rounded-full font-medium" style={{ fontSize: 11, lineHeight: "16px", padding: "5px 12px", color: on ? t.accentInk : t.text2, backgroundColor: on ? t.accent : t.panel, border: `1px solid ${on ? t.accent : t.border}` }}>{children}</button>;
+  return <button type="button" aria-pressed={on} onClick={onClick} className="ac-press rounded-full font-medium inline-flex items-center gap-2" style={{ fontSize: 11, lineHeight: "16px", padding: "5px 12px", color: on ? t.accentInk : t.text2, backgroundColor: on ? t.accent : t.panel, border: `1px solid ${on ? t.accent : t.border}` }}>{mark && <span aria-hidden="true" className="shrink-0" style={{ width: 5, height: 12, borderRadius: 3, backgroundColor: t.edge[mark], boxShadow: on ? "0 0 0 1px #FFFFFF" : undefined }} />}{children}</button>;
 }
 
 const KIND_NAME = { visit: "Encounter", test: "Result", med: "Medication", service: "Order", doc: "Fax", pa: "Prior auth" };
@@ -160,7 +160,7 @@ function PatientList() {
   const q = term.trim().toLowerCase();
   const at = now();
   const people = Object.values(s.records).filter((r) => r.type === "patient");
-  const inGroup = (p, g) => g === "all" || !!relevantRequest(s, p.id, at, g);
+  const inGroup = (p, g) => inLevel(s, p.id, at, g);
   /* The open patient stays listed after a step moves the request to another group. */
   const list = people.filter((r) => (r.id === patientId || q || inGroup(r, work)) && (!q || [r.name, r.mrn, r.reason, r.dob, niceDay(r.dob)].join(" ").toLowerCase().includes(q)));
   const hits = findRecords(s.records, term);
@@ -180,20 +180,22 @@ function PatientList() {
           <Btn small onClick={() => openForm("patient")}>New patient</Btn>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Show patients" style={{ padding: "0 20px 10px" }}>
-          {WORK_FILTERS.map(([k, l]) => <FilterChip key={k} on={work === k} onClick={() => setWork(k)}>{l} {people.filter((p) => inGroup(p, k)).length}</FilterChip>)}
+          {WORK_FILTERS.map(([k, l, kind]) => <FilterChip key={k} mark={kind} on={work === k} onClick={() => setWork(k)}>{l} {people.filter((p) => inGroup(p, k)).length}</FilterChip>)}
         </div>
         <ul aria-label="Patients" style={{ margin: 0, padding: 0, listStyle: "none" }}>
           {list.map((p) => {
             const open = p.id === patientId;
             const main = s.cases[open && requestId ? requestId : relevantRequest(s, p.id, at, work) || relevantRequest(s, p.id, at)];
+            const [kind, label] = main ? requestStatus(s, main, at) : ["ok", "No open requests"];
             return (
               <li key={p.id} data-open={open || undefined} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: open ? t.sub : undefined }}>
                 <button type="button" aria-expanded={open} onClick={() => (open ? closePatient() : openPatient(p.id, main ? main.id : null))} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "7px 20px", outlineOffset: -2 }}>
+                  <LevelBar kind={kind} />
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold" style={{ fontSize: 13, lineHeight: "18px", color: t.text }}>{p.name}</span>
                     <span className="block" style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>{ageOn(p.dob, now())} {p.sex[0]}, DOB {niceDay(p.dob)}, <span className="whitespace-nowrap">{p.mrn}</span>{p.reason && <><br />{p.reason}</>}</span>
                   </span>
-                  {main && <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={FSM_TONE[main.fsm]}>{human(main.fsm)}</Status><span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{orderOf(s.records, main).short}<br />{nextStep(s, main, at).text}</span></span>}
+                  <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={kind}>{label}</Status>{main && <span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{orderOf(s.records, main).short}<br />{nextStep(s, main, at).text}</span>}</span>
                   <ChevronDown size={16} color={t.muted} aria-hidden="true" className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
                 </button>
                 {open && <Glance p={p} />}
@@ -201,7 +203,7 @@ function PatientList() {
             );
           })}
         </ul>
-        {hits.length > 0 && <div style={{ padding: "20px 20px 0" }}><Section title={`Chart results (${hits.length})`}>{hits.slice(0, 12).map((r) => <Row key={r.id} title={r.type === "test" ? `${r.name} ${r.value}` : titleOf(r)} sub={`${TYPES[r.type].one}, ${s.records[r.pid].name}`} status={statusOf(r, s.cases)} onClick={() => openRecord(r.id)} />)}</Section></div>}
+        {hits.length > 0 && <div style={{ padding: "20px 20px 0" }}><Section title={`Chart results (${hits.length})`}>{hits.slice(0, 12).map((r) => <Row key={r.id} title={r.type === "test" ? `${r.name} ${r.value}` : titleOf(r)} sub={`${TYPES[r.type].one}, ${s.records[r.pid].name}`} status={statusOf(r, s, at)} onClick={() => openRecord(r.id)} />)}</Section></div>}
         {!list.length && !hits.length && <p className="text-center" style={{ margin: 0, padding: "40px 16px", fontSize: 12, color: t.text2 }}>{q ? "No matches. Search by name, MRN, medication, result or problem." : "No patients here right now."}</p>}
       </div>
     </div>

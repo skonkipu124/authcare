@@ -2,23 +2,24 @@
      Charcoal #282A2E   headers and text
      Deep blue #154665  main buttons, links, progress
      Green #23967F      done
-     Orange #F5853F     urgent when solid, needs work when pale
+     Orange #F5853F     needs work
      Cream #F3F0E3      the guide and avatars
-   Orange and green are too light for small white text (2.5:1 and 3.7:1), so orange carries charcoal text,
+   Red #C62828 is added for urgent only, so it stands apart from needs work.
+   Orange and green are too light for small white text (2.5:1 and 3.7:1), so orange is a shade darker as a mark,
    green fills icons, and small status text uses a dark shade of the same hue.
    Status is always repeated in words or an icon. */
-const BRAND = { blue: "#154665", green: "#23967F", orange: "#F5853F", cream: "#F3F0E3", charcoal: "#282A2E" };
+const BRAND = { blue: "#154665", green: "#23967F", orange: "#F5853F", cream: "#F3F0E3", charcoal: "#282A2E", red: "#C62828" };
 const FILL = {
-  edge: { ok: BRAND.green, gap: "#FBCBA8", bad: BRAND.orange, info: BRAND.blue },
-  tile: { ok: [BRAND.green, "#FFFFFF"], gap: ["#FDDDC6", "#7A3608"], bad: [BRAND.orange, "#1C1E21"], info: ["#DCE7EE", BRAND.blue], done: ["#EFF1F2", "#5D636B"] },
-  badFill: BRAND.orange, badInk: "#1C1E21",
+  edge: { ok: BRAND.green, gap: "#E0701F", bad: BRAND.red, info: BRAND.blue, plain: "#8A8F96" },
+  tile: { ok: [BRAND.green, "#FFFFFF"], gap: ["#FDDDC6", "#7A3608"], bad: [BRAND.red, "#FFFFFF"], info: ["#DCE7EE", BRAND.blue], done: ["#EFF1F2", "#5D636B"] },
+  badFill: BRAND.red, badInk: "#FFFFFF",
 };
 /* `bar` holds the tokens for the charcoal headers. */
 const BAR = {
   ...FILL,
   panel: BRAND.charcoal, raised: BRAND.charcoal, sub: "#36393E", border: "#565A61", strong: "#858A92", field: "#A6ABB2",
   text: "#FFFFFF", text2: "#DEE0E3", muted: "#C9CCD1", accent: "#FFFFFF", accentHover: BRAND.cream, accentInk: BRAND.charcoal, accentBg: "#555A62",
-  ok: "#125A4B", okBg: "#DDF1EC", gap: "#7A3608", gapBg: "#FDDDC6", bad: "#1C1E21", badBg: BRAND.orange, info: BRAND.charcoal, infoBg: BRAND.cream,
+  ok: "#125A4B", okBg: "#DDF1EC", gap: "#7A3608", gapBg: "#FDDDC6", bad: "#FFFFFF", badBg: BRAND.red, info: BRAND.charcoal, infoBg: BRAND.cream,
   shadow: "0 8px 24px rgba(20,21,23,0.35)",
 };
 export const THEME = {
@@ -27,7 +28,7 @@ export const THEME = {
   text: BRAND.charcoal, text2: "#54585F", muted: "#62666D",
   accent: BRAND.blue, accentHover: "#0E344C", accentInk: "#FFFFFF", accentBg: "#E6EFF4", guide: BRAND.cream,
   ok: "#17695A", okBg: "#DFF2ED", gap: "#8F3F0A", gapBg: "#FEE9DA", gapWash: "#FFF7F1",
-  bad: "#A33B0B", info: BRAND.blue, infoBg: "#E6EFF4", infoWash: "#F8F6EC",
+  bad: "#A81E1E", info: BRAND.blue, infoBg: "#E6EFF4", infoWash: "#F8F6EC",
   warm: BRAND.cream, warmInk: BRAND.blue,
   desk: "#E4E1D3", paper: "#FFFEFB", ink: "#282A2E", inkSoft: "#5A5E65", paperLine: "#D5D3CC", mark: BRAND.green, markBg: "rgba(35,150,127,0.12)", liveBg: BRAND.cream,
   scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", bar: BAR,

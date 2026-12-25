@@ -273,7 +273,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   const open = cs ? cs.criteria.filter((c) => !isDone(c)).length : 0;
   const fresh = s.queue.filter((q) => q.status === "NEW").length;
   const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
-  const toDo = worklist(s, now()).filter((x) => x.group === "action").length;
+  const toDo = worklist(s, now()).filter((x) => !["wait", "done"].includes(x.level)).length;
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,

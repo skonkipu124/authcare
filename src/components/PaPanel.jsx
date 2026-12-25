@@ -8,11 +8,11 @@ import { useApp } from "../context.js";
 import { clockTime, isoDay, niceDay } from "../lib/time.js";
 import { PRESCRIBER, REPLIES } from "../data/fixtures.js";
 import { TYPES, orderOf, requestsOf } from "../lib/records.js";
-import { appealBy, authOf, followUps, infoRequest, renewalDue, WORK_FILTERS, worklist } from "../lib/worklist.js";
+import { appealBy, authOf, followUps, infoRequest, renewalDue, LEVELS, requestStatus, worklist } from "../lib/worklist.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
-import { FSM_TONE, human, STEPS, STEP_LABEL } from "../lib/labels.js";
-import { AiStrip, Btn, Chip, PanelHead, Segmented, SideTheme, Status, Tile } from "./ui.jsx";
+import { human, STEPS, STEP_LABEL } from "../lib/labels.js";
+import { AiStrip, Btn, Chip, LevelBar, PanelHead, Segmented, SideTheme, Status, Tile } from "./ui.jsx";
 
 /* Right panel: prior authorization */
 
@@ -249,21 +249,23 @@ function Approval() {
 /* With no patient open, every patient's requests in order of priority. A row opens the patient on that request. */
 function Worklist() {
   const { t, s, now, openRequest } = useApp();
-  const all = worklist(s, now());
+  const at = now();
+  const all = worklist(s, at);
   return (
     <div className="ac-scroll ac-fade flex-1">
-      {WORK_FILTERS.slice(1).map(([k, label]) => {
-        const rows = all.filter((w) => w.group === k);
+      {LEVELS.map(([k, label, kind]) => {
+        const rows = all.filter((w) => w.level === k);
         return rows.length > 0 && (
           <section key={k} aria-label={label} style={{ borderBottom: `1px solid ${t.border}` }}>
             <h3 className="font-semibold" style={{ padding: "12px 16px 6px", fontSize: 13, color: t.text }}>{label} <span className="font-medium" style={{ fontSize: 12, color: t.text2 }}>{rows.length}</span></h3>
-            <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>{rows.map(({ cs, text, how, rank }) => (
-              <li key={cs.id} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: k === "action" ? t.raised : undefined }}>
-                <button type="button" onClick={() => openRequest(cs.id)} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "8px 16px", outlineOffset: -2, fontSize: 12, lineHeight: "18px" }}>
+            <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>{rows.map(({ cs, text, how }) => (
+              <li key={cs.id} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: k !== "wait" && k !== "done" ? t.raised : undefined }}>
+                <button type="button" onClick={() => openRequest(cs.id)} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "8px 16px 8px 20px", outlineOffset: -2, fontSize: 12, lineHeight: "18px" }}>
+                  <LevelBar kind={kind} />
                   <span className="flex-1 min-w-0">
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="font-semibold" style={{ fontSize: 13, color: t.text }}>{s.records[cs.patient].name}</span><Status kind={rank ? FSM_TONE[cs.fsm] : "bad"}>{human(cs.fsm)}</Status></span>
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="font-semibold" style={{ fontSize: 13, color: t.text }}>{s.records[cs.patient].name}</span><Status kind={kind}>{requestStatus(s, cs, at)[1]}</Status></span>
                     <span className="block" style={{ color: t.text2 }}>{orderOf(s.records, cs).brief}{cs.priority === "expedited" && ", expedited"}</span>
-                    <span className="block font-semibold" style={{ marginTop: 2, color: k === "action" ? t.accent : t.text }}>{text}</span>
+                    <span className="block font-semibold" style={{ marginTop: 2, color: t.text }}>{text}</span>
                     <span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{how}</span>
                   </span>
                   <ChevronRight size={15} color={t.muted} aria-hidden="true" className="shrink-0" />

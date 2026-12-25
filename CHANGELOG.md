@@ -4,9 +4,9 @@
 
 Color and type. The layout, workflow and data are unchanged.
 
-- Six-color palette: navy for headers and main actions, cream for intake, mint for done, tan for needs work, coral for urgent, off-white for the page
+- Five-color palette: deep blue for headers and main actions, cream for intake, green for done, orange for urgent, pale orange for needs work, charcoal for text
 - Status is always repeated in words or an icon
-- The criterion to work on next has a pale tan background
+- The criterion to work on next has a pale orange background
 - Dark mode is removed
 - Inter replaces the system typeface; monospace is kept for JSON and fax headers
 

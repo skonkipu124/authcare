@@ -1,39 +1,38 @@
-/* Theme tokens. Light only, built on six brand colors:
-     Navy #223E5B       headers, main buttons, links, progress
-     Mint #E9F4EE       done
-     Coral #F69176      urgent
-     Tan #EBCBB0        needs work, and the patient avatar
-     Cream #F2E7D3      intake, the guide and the access key
-     Off-white #FCF8F3  page background
-   Navy is the only brand color dark enough for text, so status text uses a dark shade of the same hue.
+/* Theme tokens. Light only, built on five brand colors:
+     Deep blue #154665  headers, main buttons, links, progress
+     Green #23967F      done
+     Orange #F5853F     urgent when solid, needs work when pale
+     Cream #F3F0E3      intake, the guide, the access key and the patient avatar
+     Charcoal #282A2E   text
+   Orange and green are too light for small white text (2.5:1 and 3.7:1), so orange carries charcoal text,
+   green fills icons, and small status text uses a dark shade of the same hue.
    Status is always repeated in words or an icon. */
-const BRAND = { navy: "#223E5B", mint: "#E9F4EE", coral: "#F69176", tan: "#EBCBB0", cream: "#F2E7D3", offWhite: "#FCF8F3" };
-const INK = "#14273B";
+const BRAND = { blue: "#154665", green: "#23967F", orange: "#F5853F", cream: "#F3F0E3", charcoal: "#282A2E" };
 const FILL = {
-  edge: { ok: "#6FA98A", gap: BRAND.tan, bad: BRAND.coral, info: BRAND.navy },
-  tile: { ok: ["#CDE6D8", "#23573D"], gap: [BRAND.tan, "#6B3A12"], bad: [BRAND.coral, INK], info: ["#DFE7EF", BRAND.navy] },
-  badFill: BRAND.coral, badInk: INK,
+  edge: { ok: BRAND.green, gap: "#FBCBA8", bad: BRAND.orange, info: BRAND.blue },
+  tile: { ok: [BRAND.green, "#FFFFFF"], gap: ["#FDDDC6", "#7A3608"], bad: [BRAND.orange, "#1C1E21"], info: ["#DCE7EE", BRAND.blue] },
+  badFill: BRAND.orange, badInk: "#1C1E21",
 };
-/* `bar` holds the tokens for the navy headers. */
+/* `bar` holds the tokens for the deep blue headers. */
 const BAR = {
   ...FILL,
-  panel: BRAND.navy, sub: "#2C4B6B", border: "#54708C", strong: "#8199B0", field: "#A5B7C8",
-  text: "#FFFFFF", text2: "#DDE6EE", muted: "#C9D5E0", accent: "#FFFFFF", accentHover: BRAND.cream, accentInk: BRAND.navy, accentBg: "#466888",
-  ok: "#23573D", okBg: BRAND.mint, gap: "#6B3A12", gapBg: BRAND.tan, bad: INK, badBg: BRAND.coral, info: BRAND.navy, infoBg: BRAND.cream,
-  shadow: "0 8px 24px rgba(20,39,59,0.35)",
+  panel: BRAND.blue, sub: "#1F5475", border: "#4A7896", strong: "#7A9DB4", field: "#A0BACA",
+  text: "#FFFFFF", text2: "#DBE7EE", muted: "#C6D7E1", accent: "#FFFFFF", accentHover: BRAND.cream, accentInk: BRAND.blue, accentBg: "#35698A",
+  ok: "#125A4B", okBg: "#DDF1EC", gap: "#7A3608", gapBg: "#FDDDC6", bad: "#1C1E21", badBg: BRAND.orange, info: BRAND.blue, infoBg: BRAND.cream,
+  shadow: "0 8px 24px rgba(12,38,55,0.35)",
 };
 export const THEME = {
   ...FILL,
-  canvas: BRAND.offWhite, panel: "#FFFFFF", sub: "#FAF6F0", border: "#E6DDD0", strong: "#BDB2A2", field: "#857A6B",
-  text: INK, text2: "#4C5B6B", muted: "#5E6975",
-  accent: BRAND.navy, accentHover: "#182E45", accentInk: "#FFFFFF", accentBg: "#E9EFF4", guide: BRAND.cream,
-  ok: "#286346", okBg: BRAND.mint, gap: "#80440F", gapBg: "#F8E6D6", gapWash: "#FDF5ED",
-  bad: "#A8391B", info: BRAND.navy, infoBg: "#E9EFF4", infoWash: "#F8F1E4",
-  warm: BRAND.tan, warmInk: "#5C3110",
-  desk: "#E9DFCF", paper: "#FFFEFB", ink: "#1E293B", inkSoft: "#526175", paperLine: "#D5D3CC", mark: "#D9704F", markBg: "rgba(246,145,118,0.14)", liveBg: BRAND.cream,
-  scrim: "rgba(20,39,59,0.5)", shadow: "0 8px 24px rgba(34,62,91,0.16)", bar: BAR,
+  canvas: "#FAF9F4", panel: "#FFFFFF", sub: "#F8F7F1", border: "#E0DDCF", strong: "#B5B3A6", field: "#7D7E78",
+  text: BRAND.charcoal, text2: "#54585F", muted: "#62666D",
+  accent: BRAND.blue, accentHover: "#0E344C", accentInk: "#FFFFFF", accentBg: "#E6EFF4", guide: BRAND.cream,
+  ok: "#17695A", okBg: "#DFF2ED", gap: "#8F3F0A", gapBg: "#FEE9DA", gapWash: "#FFF7F1",
+  bad: "#A33B0B", info: BRAND.blue, infoBg: "#E6EFF4", infoWash: "#F8F6EC",
+  warm: BRAND.cream, warmInk: BRAND.blue,
+  desk: "#E4E1D3", paper: "#FFFEFB", ink: "#282A2E", inkSoft: "#5A5E65", paperLine: "#D5D3CC", mark: BRAND.green, markBg: "rgba(35,150,127,0.12)", liveBg: BRAND.cream,
+  scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", bar: BAR,
 };
-/* CSS variables the shared classes read. The navy headers set their own copy. */
+/* CSS variables the shared classes read. The blue headers set their own copy. */
 export const cssVars = (t) => ({ "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted });
 export const SANS = '"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';

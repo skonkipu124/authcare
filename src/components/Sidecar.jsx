@@ -6,6 +6,8 @@ import { tone } from "../lib/labels.js";
 
 /* Side panel shell: arrow bar, resize, cross-fade */
 export const RAIL = 56;
+/* The section name on a closed strip. The sign-in page lands its own copy exactly on it. */
+export const STRIP_NAME = { fontSize: 27, opacity: 0.6 };
 const BAR = 28;
 const DRAG_START = 5;
 const MIN_PCT = 26;
@@ -75,7 +77,7 @@ function ArrowBar({ which, name, rail }) {
       style={{ [left ? "right" : "left"]: 0, width: open ? BAR : RAIL, paddingTop: open ? 0 : 16, backgroundColor: t.head, color: t.text, touchAction: "none", cursor: dragging ? "col-resize" : "pointer", outlineOffset: -3, transition: dragging ? "none" : `width 300ms ${EASE}` }}>
       {!open && <>
         <span className="flex flex-col items-center gap-3 shrink-0"><Icon size={20} color={t.accent} aria-hidden="true" />{rail}</span>
-        <span className="uppercase whitespace-nowrap shrink-0" style={{ ...stencil, writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", margin: "16px 0", opacity: 0.6, fontSize: 27, lineHeight: "32px" }}>{name}</span>
+        <span data-strip-name={which} className="uppercase whitespace-nowrap shrink-0" style={{ ...stencil, ...STRIP_NAME, writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", margin: "16px 0", lineHeight: "32px" }}>{name}</span>
       </>}
       <span className="ac-fill flex flex-1 min-h-0 items-center justify-center" style={open ? { width: "100%", color: t.accent } : { width: "100%", color: t.accent, backgroundImage: `repeating-linear-gradient(${left ? 135 : 45}deg, ${t.stripes[0]} 0 7px, ${t.stripes[1]} 7px 14px)` }}><Arrow size={open ? 26 : 34} strokeWidth={2.75} className="shrink-0" aria-hidden="true" /></span>
     </button>

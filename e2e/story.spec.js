@@ -64,6 +64,22 @@ test("sign-in opens the doors onto the closed strips and the patients", async ({
   await expect(button(page, "Sign in")).toBeVisible();
 });
 
+test("sign-in names sit behind the box, then land on their strips", async ({ page }) => {
+  const box = (sel) => page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { left: b.left, right: b.right, x: b.left + b.width / 2, y: b.top + b.height / 2, h: b.height }; }, sel);
+  const form = await box("form");
+  const [faxes, pa] = [await box('[data-name="left"]'), await box('[data-name="right"]')];
+  expect(faxes.left < form.left && faxes.right > form.left && pa.left < form.right && pa.right > form.right).toBe(true);
+  expect(Math.max(Math.abs(faxes.y - form.y), Math.abs(pa.y - form.y))).toBeLessThan(1);
+  expect(pa.h).toBeLessThan(form.h);
+  await button(page, "Sign in").click();
+  /* Hold the animation at the moment the doors stop. */
+  await page.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 899.9; }));
+  for (const side of ["left", "right"]) {
+    const [name, strip] = [await box(`[data-name="${side}"]`), await box(`[data-strip-name="${side}"]`)];
+    expect(Math.max(Math.abs(name.x - strip.x), Math.abs(name.y - strip.y), Math.abs(name.h - strip.h))).toBeLessThan(2);
+  }
+});
+
 test("sign-in skips the doors when motion is reduced", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button(page, "Sign in").click();

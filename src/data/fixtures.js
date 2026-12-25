@@ -6,6 +6,9 @@ export const CORR_MAYA = "CORR-MAYA-01";
 export const PRESCRIBER = { name: "Dr. Daniel Okafor, MD", npi: "1000000004", fax: "(555) 014-2280" };
 
 export const TEAM = "Prior Authorization Team";
+export const TEAM_FAX = "(555) 012-4100";
+/* The line printed at the top of every fax the team sends. */
+export const SENDER = `${TEAM} ${TEAM_FAX}`;
 export const HOSPITAL = "Fairhaven Demo Hospital";
 export const PHARMACY = "Elm Street Pharmacy, (555) 019-3300";
 export const LAB = { name: "Cedar Lane Laboratory", fax: "(555) 017-4402" };
@@ -47,13 +50,13 @@ export const QUEUE = [
   {
     id: "FAX-104", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at: ts("2026-12-07T15:41"), who: "Marcus Chen",
     request: "pa-repatha", title: "Cardiology notes request", corr: "CORR-77", disposition: "DELIVERED",
-    pages: [{ title: "Chart Notes Request", from: TEAM, rows: [["To", "Harbor Cardiology"], ["Fax", "(555) 018-3310"], ["Patient", "Marcus Chen"], ["Need", "Nov + Dec visit notes", true], ["Ref", "CORR-77"]], body: 3 }],
+    pages: [{ title: "Chart Notes Request", from: SENDER, rows: [["To", "Harbor Cardiology"], ["Fax", "(555) 018-3310"], ["Patient", "Marcus Chen"], ["Need", "Nov + Dec visit notes", true], ["Ref", "CORR-77"]], body: 3 }],
     fields: [F("patientName", "Marcus Chen"), F("requested", "Nov + Dec visit notes"), F("correlationId", "CORR-77")],
   },
   {
     id: "FAX-108", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at: ts("2026-12-07T16:12"), who: "Priya Nair",
     title: "Outside records request: rizatriptan", corr: "CORR-82", disposition: "DELIVERED", canReply: true,
-    pages: [{ title: "Medication Records Request", from: TEAM, rows: [["To", "Lakeside Clinic"], ["Fax", "(555) 016-7741"], ["Patient", "Priya Nair"], ["Need", "Rizatriptan dates and dose", true], ["Ref", "CORR-82"]], body: 3 }],
+    pages: [{ title: "Medication Records Request", from: SENDER, rows: [["To", "Lakeside Clinic"], ["Fax", "(555) 016-7741"], ["Patient", "Priya Nair"], ["Need", "Rizatriptan dates and dose", true], ["Ref", "CORR-82"]], body: 3 }],
     fields: [F("patientName", "Priya Nair"), F("requested", "Rizatriptan dates and dose"), F("correlationId", "CORR-82")],
   },
   {

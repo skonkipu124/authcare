@@ -3,6 +3,7 @@
 ## 1.8.0
 
 - A demo sign-in page opens the app. Two doors part and settle as the Faxes and Prior authorization strips, then the patients appear. **Sign out** returns to it.
+- The open Faxes panel shows the team's fax number, which is also printed on every fax it sends.
 
 ## 1.7.2
 

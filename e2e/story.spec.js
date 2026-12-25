@@ -136,6 +136,7 @@ test("staff must correct a low-confidence fax before verifying it", async ({ pag
 
 test("faxes are grouped by importance, urgent first", async ({ page }) => {
   await openFaxes(page);
+  await expect(panel(page, "Faxes").getByRole("heading", { level: 2 })).toHaveText("Faxes(555) 012-4100");
   const groups = panel(page, "Faxes").locator("section[aria-label]");
   await expect(groups).toHaveCount(4);
   await expect(groups.first()).toContainText("Payer request for information");

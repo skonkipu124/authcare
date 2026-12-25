@@ -9,7 +9,7 @@ import { niceWhen } from "../lib/time.js";
 import { bindBlocker } from "../state/reducer.js";
 import { bar, human } from "../lib/labels.js";
 import { patientNamed, requestOfFax } from "../lib/records.js";
-import { LAB, REPLIES } from "../data/fixtures.js";
+import { LAB, REPLIES, TEAM_FAX } from "../data/fixtures.js";
 import { Field } from "./RecordForm.jsx";
 import { AiStrip, Btn, IconBtn, PanelHead, SearchBox, Segmented, SideTheme, SlaTimer, Status } from "./ui.jsx";
 import DocViewer from "./DocViewer.jsx";
@@ -195,7 +195,7 @@ function Faxes({ width }) {
   const item = bench && s.queue.find((i) => i.id === bench.id);
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead icon={Printer} title="Faxes" />
+      <PanelHead icon={Printer} title="Faxes" detail={TEAM_FAX} />
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div className="shrink-0 flex flex-col gap-3" style={{ padding: "10px 16px", borderBottom: `1px solid ${t.border}` }}>
           <div className="flex gap-2"><div className="flex-1 min-w-0"><SearchBox id="fax-search" label="Search faxes" value={q} onChange={setQ} /></div><Btn icon={Plus} onClick={() => setBench({ compose: true })} style={{ height: 32, padding: "0 12px", borderRadius: 6 }}>New fax</Btn></div>

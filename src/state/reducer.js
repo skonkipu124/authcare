@@ -1,5 +1,5 @@
 import { ts, daysOld, isoDay, niceDay } from "../lib/time.js";
-import { LAB_LIMIT, CORR_MAYA, LAB, PHARMACY, TEAM, F, QUEUE, REPLIES } from "../data/fixtures.js";
+import { LAB_LIMIT, CORR_MAYA, LAB, PHARMACY, SENDER, F, QUEUE, REPLIES } from "../data/fixtures.js";
 import { PATIENTS } from "../data/patients.js";
 import { MAIN, REQUESTS, TERM, docEv, newRequest, renewalQuestion } from "../data/requests.js";
 import { TYPES, canRequest, orderOf, problems, recordId, recordsOf, requestFor, seedRecords } from "../lib/records.js";
@@ -101,7 +101,7 @@ function transition(s, caseId, to, role, action, at) {
 
 const outFax = (id, at, who, title, rows, extra) => ({
   id, dir: "OUTBOUND", channel: "FAX", cat: "NOTICE", status: "RESOLVED", conf: null, at, who, title, disposition: "DELIVERED", mine: true, noReply: true,
-  pages: [{ title, from: TEAM, rows }], fields: [F("patientName", who), F("requested", title)], ...extra,
+  pages: [{ title, from: SENDER, rows }], fields: [F("patientName", who), F("requested", title)], ...extra,
 });
 const nextId = (s, prefix) => `${prefix}-${401 + s.queue.filter((q) => q.id.startsWith(`${prefix}-4`)).length}`;
 const addFax = (s, fax) => ({ ...s, queue: [fax, ...s.queue] });
@@ -237,7 +237,7 @@ export function reducer(s, a) {
       const out = {
         id: "OUT-201", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at, who: "Maya Alvarez",
         title: "HbA1c request", corr: CORR_MAYA, disposition: "QUEUED", mine: true, canReply: true,
-        pages: [{ title: "Targeted Lab Request", from: TEAM, rows: [["To", LAB.name], ["Fax", LAB.fax], ["Patient", "Maya Alvarez"], ["Need", "HbA1c within 90 days", true], ["LOINC", "4548-4"], ["Ref", CORR_MAYA]], body: 3 }],
+        pages: [{ title: "Targeted Lab Request", from: SENDER, rows: [["To", LAB.name], ["Fax", LAB.fax], ["Patient", "Maya Alvarez"], ["Need", "HbA1c within 90 days", true], ["LOINC", "4548-4"], ["Ref", CORR_MAYA]], body: 3 }],
         fields: [F("patientName", "Maya Alvarez"), F("requested", "HbA1c within 90 days"), F("loinc", "4548-4"), F("correlationId", CORR_MAYA)],
       };
       return log({ ...s, queue: [out, ...s.queue] }, at, "Tech", "HbA1c requested from outside lab", "OUT-201", "—", "QUEUED");
@@ -304,7 +304,7 @@ export function reducer(s, a) {
     case "SEND_FAX":
       return log({ ...s, queue: [{
         id: a.id, dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at, who: a.patient || a.to, title: a.subject, disposition: "SENDING", mine: true,
-        pages: [{ title: "Fax message", from: TEAM, rows: [["To", a.to], ["Fax", a.number], ...(a.patient ? [["Patient", a.patient]] : []), ["Subject", a.subject, true]], text: a.message }],
+        pages: [{ title: "Fax message", from: SENDER, rows: [["To", a.to], ["Fax", a.number], ...(a.patient ? [["Patient", a.patient]] : []), ["Subject", a.subject, true]], text: a.message }],
         fields: [F("requested", a.subject), F("message", a.message)],
       }, ...s.queue] }, at, "Tech", "Fax sent", a.id, "—", "SENDING");
     case "ATTEST": {

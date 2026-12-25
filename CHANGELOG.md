@@ -2,7 +2,7 @@
 
 ## 1.7.2
 
-- The logo is the AuthCare name, without the tick. The browser tab shows an A.
+- The logo is the AuthCare name, without the tick. The browser tab shows AC in bold, black in a light browser and white in a dark one.
 
 ## 1.7.1
 

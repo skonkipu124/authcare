@@ -4,9 +4,9 @@
 
 Color and type. The layout, workflow and data are unchanged.
 
-- Five-color palette: Pacific for headers and main actions, Daydream for intake, Treehouse for done, Bubblegum for needs work, Sunkissed for urgent
+- Six-color palette: navy for headers and main actions, cream for intake, mint for done, tan for needs work, coral for urgent, off-white for the page
 - Status is always repeated in words or an icon
-- The criterion to work on next has a pale pink background
+- The criterion to work on next has a pale tan background
 - Dark mode is removed
 - Inter replaces the system typeface; monospace is kept for JSON and fax headers
 

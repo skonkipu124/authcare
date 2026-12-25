@@ -63,7 +63,7 @@ function PhaseBanner() {
   const [res, setRes] = useState("Claim");
   if (mode === "p1") {
     return (
-      <section key="p1" data-flash="c:mode" className={`ac-fade ${flashCls("c:mode")}`} style={{ padding: 16, backgroundColor: t.accentBg, borderBottom: `1px solid ${t.border}` }}>
+      <section key="p1" data-flash="c:mode" className={`ac-fade ${flashCls("c:mode")}`} style={{ padding: 16, backgroundColor: t.infoWash, borderBottom: `1px solid ${t.border}` }}>
         <div style={{ fontSize: 12, color: t.text2 }}>Pharmacy-initiated access key</div>
         <div className="flex items-center justify-between gap-2" style={{ marginTop: 4 }}>
           <span className="font-bold select-all" style={{ ...mono, fontSize: 18, letterSpacing: ".02em", color: t.accent }}>{pc.accessKey}</span>

@@ -39,4 +39,4 @@ At 960 px and wider, both panels sit over the chart and can be resized from 26% 
 
 ## Styling
 
-Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: Pacific for headers and main actions, Daydream for intake and information, Treehouse for done, Bubblegum for needs work and Sunkissed for urgent. Small text uses a darker shade of the same hue where the brand color is too light. Always pair a status color with words or an icon. The Pacific headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.
+Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on six colors: navy for headers and main actions, cream for intake and the guide, mint for done, tan for needs work, coral for urgent and off-white for the page. Status text uses a dark shade of the same hue. Always pair a status color with words or an icon. The navy headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.

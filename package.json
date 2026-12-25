@@ -1,0 +1,37 @@
+{
+  "name": "authcare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Embedded clinical intake and evidence-matched prior authorization workspace. Interactive demo with synthetic data.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.63.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

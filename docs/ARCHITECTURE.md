@@ -1,0 +1,42 @@
+# Architecture
+
+AuthCare is a static single-page app. State lives in memory, and a reload or **Reset Demo** returns it to the start.
+
+```
+src/
+  App.jsx              Root. Remounts the workspace on reset and keeps the theme.
+  Workspace.jsx        Layout, panel sizing, timers and actions
+  theme.js             Light and dark color tokens, fonts and global CSS
+  context.js           Shares workspace state with components
+  components/          One file per panel or surface, plus shared controls in ui.jsx
+  data/fixtures.js     All synthetic patients, documents and codes
+  state/reducer.js     Workflow states, evidence checks and the audit log
+  lib/fhir.js          Builds the FHIR preview from the current case
+  lib/guide.js         Works out the current guide step from the current case
+  lib/labels.js        Readable names and tones for status codes
+  lib/time.js          Demo clock and date helpers
+e2e/                   Browser tests
+```
+
+## State
+
+Changes to cases and documents go through the reducer in `src/state/reducer.js`. Components send actions and do not edit case data.
+
+```
+DRAFT → MISSING_DOCS → READY_TO_SUBMIT → SUBMITTED → PENDING_PAYER → APPROVED
+                                                                   → DENIED → APPEAL
+```
+
+The `FSM` table lists the allowed moves, and any other move is ignored. `bindBlocker` returns the reason a document cannot be used as evidence, or `null` when it can. Every state change adds a row to the audit log.
+
+## Demo clock
+
+The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A fixed date keeps lab ages, refill dates and deadlines consistent. If you change a date in `fixtures.js`, the unit tests check that the refill story still adds up.
+
+## Layout
+
+At 960 px and wider, both panels sit over the chart and can be resized from 26% to 38%. Opening one past 35% folds the other. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
+
+## Styling
+
+Tailwind handles layout and spacing. Colors come from `THEMES` in `theme.js` through inline styles, so do not use Tailwind's `dark:` classes.

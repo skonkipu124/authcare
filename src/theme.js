@@ -3,7 +3,7 @@
      Deep blue #154665  main buttons, links, progress
      Green #23967F      done
      Orange #F5853F     urgent when solid, needs work when pale
-     Cream #F3F0E3      page background between the panels, and avatars
+     Cream #F3F0E3      the guide and avatars
    Orange and green are too light for small white text (2.5:1 and 3.7:1), so orange carries charcoal text,
    green fills icons, and small status text uses a dark shade of the same hue.
    Status is always repeated in words or an icon. */
@@ -16,22 +16,30 @@ const FILL = {
 /* `bar` holds the tokens for the charcoal headers. */
 const BAR = {
   ...FILL,
-  panel: BRAND.charcoal, sub: "#36393E", border: "#565A61", strong: "#858A92", field: "#A6ABB2",
+  panel: BRAND.charcoal, raised: BRAND.charcoal, sub: "#36393E", border: "#565A61", strong: "#858A92", field: "#A6ABB2",
   text: "#FFFFFF", text2: "#DEE0E3", muted: "#C9CCD1", accent: "#FFFFFF", accentHover: BRAND.cream, accentInk: BRAND.charcoal, accentBg: "#555A62",
   ok: "#125A4B", okBg: "#DDF1EC", gap: "#7A3608", gapBg: "#FDDDC6", bad: "#1C1E21", badBg: BRAND.orange, info: BRAND.charcoal, infoBg: BRAND.cream,
   shadow: "0 8px 24px rgba(20,21,23,0.35)",
 };
 export const THEME = {
   ...FILL,
-  canvas: BRAND.cream, panel: "#FFFFFF", sub: "#F8F7F1", border: "#E0DDCF", strong: "#B5B3A6", field: "#7D7E78",
+  canvas: "#FFFFFF", panel: "#FFFFFF", raised: "#FFFFFF", sub: "#F8F7F1", border: "#E0DDCF", strong: "#B5B3A6", field: "#7D7E78",
   text: BRAND.charcoal, text2: "#54585F", muted: "#62666D",
-  accent: BRAND.blue, accentHover: "#0E344C", accentInk: "#FFFFFF", accentBg: "#E6EFF4",
+  accent: BRAND.blue, accentHover: "#0E344C", accentInk: "#FFFFFF", accentBg: "#E6EFF4", guide: BRAND.cream,
   ok: "#17695A", okBg: "#DFF2ED", gap: "#8F3F0A", gapBg: "#FEE9DA", gapWash: "#FFF7F1",
   bad: "#A33B0B", info: BRAND.blue, infoBg: "#E6EFF4", infoWash: "#F8F6EC",
   warm: BRAND.cream, warmInk: BRAND.blue,
   desk: "#E4E1D3", paper: "#FFFEFB", ink: "#282A2E", inkSoft: "#5A5E65", paperLine: "#D5D3CC", mark: BRAND.green, markBg: "rgba(35,150,127,0.12)", liveBg: BRAND.cream,
-  scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", card: "0 1px 2px rgba(40,42,46,0.06), 0 6px 20px rgba(40,42,46,0.07)", bar: BAR,
+  scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", bar: BAR,
 };
+/* The side panels tint everything inside them: faxes are pale blue and prior authorization is pale green.
+   The patient area between them stays white. `raised` is the white used for controls on a tint. */
+const onTint = (over) => ({ ...THEME, ...over, tile: { ...THEME.tile, info: ["#FFFFFF", BRAND.blue], done: ["#FFFFFF", "#5D636B"] }, infoBg: "#FFFFFF", accentBg: "#FFFFFF" });
+export const SIDE = {
+  left: onTint({ panel: "#E3EDF4", head: "#C9DCE8", sub: "#D6E4ED", border: "#BFD2DE", strong: "#8FAABA", text2: "#46525C", muted: "#4F5C66" }),
+  right: onTint({ panel: "#E4F2ED", head: "#C6E3D9", sub: "#D6EAE3", border: "#B9D6CB", strong: "#86AC9E", text2: "#46544F", muted: "#4F5E58", ok: "#12594C", okBg: "#FFFFFF", gapWash: "#FFFFFF" }),
+};
+
 /* CSS variables the shared classes read. The charcoal headers set their own copy. */
 export const cssVars = (t) => ({ "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted });
 export const SANS = '"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -55,6 +63,8 @@ html, body { margin: 0; }
 .ac-press { transition: transform 140ms ${EASE}, background-color 180ms, border-color 180ms, color 180ms, box-shadow 180ms; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
+.ac-rail { transition: filter 180ms; }
+.ac-rail:hover { filter: brightness(.96); }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }
 .ac-row { position: relative; transition: background-color 180ms; }
 .ac-row:hover { background-color: var(--ac-sub); }

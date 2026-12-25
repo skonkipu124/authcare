@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FlaskConical, Pill, Plus, Printer, Send, Stethoscope, Users,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FlaskConical, Pill, Plus, Printer, Send, Stethoscope,
 } from "lucide-react";
 import { useApp } from "../context.js";
 import { clockTime, daysOld, monthOf, niceDay } from "../lib/time.js";
@@ -8,7 +8,7 @@ import { LAB_LIMIT } from "../data/fixtures.js";
 import { PATIENTS, initials, lastVisit } from "../data/patients.js";
 import { HISTORY_KINDS, historyOf } from "../lib/history.js";
 import { bar, human, tone, FSM_TONE } from "../lib/labels.js";
-import { Btn, PanelHead, SearchBox, Status, Tile } from "./ui.jsx";
+import { Btn, SearchBox, Status, Tile } from "./ui.jsx";
 
 const TABS = [["orders", "Overview"], ["history", "History"], ["labs", "Tests"], ["fills", "Medications"], ["problems", "Conditions"], ["notes", "Notes"]];
 
@@ -206,7 +206,7 @@ function Record() {
   const news = cs && requestNews(pc, cs.fsm);
   return (
     <div ref={hostRef} className="ac-scroll ac-fade flex-1">
-      <div style={{ maxWidth: 820, margin: "0 auto", padding: "20px 20px 24px" }}>
+      <div style={{ maxWidth: 860, margin: "0 auto", padding: "20px 20px 24px" }}>
         <section aria-label="Patient" className="flex items-start gap-4">
           <Avatar p={pc} size={52} />
           <div className="min-w-0 flex-1">
@@ -241,9 +241,8 @@ export default function PatientPanel() {
   const [term, setTerm] = useState("");
   const listing = browse || term.trim() !== "";
   return (
-    <main className="h-full flex flex-col" style={{ color: t.text, backgroundColor: t.panel }}>
-      <PanelHead icon={Users} title="Patients" />
-      <div className="shrink-0 flex items-center gap-2" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+    <main aria-label="Patients" className="h-full flex flex-col" style={{ color: t.text, backgroundColor: t.panel }}>
+      <div className="shrink-0 flex items-center gap-2" style={{ height: 52, padding: "0 20px", borderBottom: `1px solid ${t.border}` }}>
         <div className="flex-1 min-w-0"><SearchBox id="patient-search" label="Find a patient" value={term} onChange={setTerm} /></div>
         <Btn aria-pressed={listing} onClick={() => { setTerm(""); setBrowse(!listing); }} style={{ height: 38, padding: "0 14px", borderRadius: 8 }}>{listing ? "Back to record" : "All patients"}</Btn>
       </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, Copy, Eye, FileText, Loader2, Lock,
+  Activity, AlertTriangle, Check, CheckCircle2, ChevronDown, ClipboardCheck, Copy, Eye, FileText, Loader2, Lock,
   Play, Send, ShieldCheck, Stethoscope, X,
 } from "lucide-react";
 import { code } from "../theme.js";
@@ -10,7 +10,7 @@ import { LAB_LIMIT, PRESCRIBER } from "../data/fixtures.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
 import { human, STEPS, STEP_LABEL } from "../lib/labels.js";
-import { AiStrip, Btn, Chip, IconBtn, PanelHead, Segmented, Status, Tile } from "./ui.jsx";
+import { AiStrip, Btn, Chip, PanelHead, Segmented, SideTheme, Status, Tile } from "./ui.jsx";
 
 /* Right panel: prior authorization */
 
@@ -96,9 +96,9 @@ function FhirPreview() {
       </div>
       <Segmented full label="Request type" value={op} onChange={(v) => { setOp(v); setRes(v === "submit" ? "Claim" : "ClaimResponse"); }} options={[["submit", "Submit"], ["inquire", "Check status"]]} />
       <div className="flex flex-wrap gap-1" style={{ marginTop: 8 }}>
-        {Object.keys(set).map((r) => <button type="button" key={r} aria-pressed={r === key} onClick={() => setRes(r)} className="ac-press rounded-md font-medium" style={{ fontSize: 12, padding: "4px 8px", color: r === key ? t.info : t.text2, backgroundColor: r === key ? t.infoBg : t.panel, border: `1px solid ${r === key ? t.info : t.border}` }}>{r}</button>)}
+        {Object.keys(set).map((r) => <button type="button" key={r} aria-pressed={r === key} onClick={() => setRes(r)} className="ac-press rounded-md font-medium" style={{ fontSize: 12, padding: "4px 8px", color: r === key ? t.info : t.text2, backgroundColor: t.raised, border: `1px solid ${r === key ? t.info : t.border}` }}>{r}</button>)}
       </div>
-      <pre tabIndex={0} aria-label={`${key} JSON`} className="ac-scroll" style={{ ...code, margin: "8px 0 0", height: 180, padding: 12, borderRadius: 8, fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.sub, border: `1px solid ${t.border}` }}>{text}</pre>
+      <pre tabIndex={0} aria-label={`${key} JSON`} className="ac-scroll" style={{ ...code, margin: "8px 0 0", height: 180, padding: 12, borderRadius: 8, fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.raised, border: `1px solid ${t.border}` }}>{text}</pre>
       <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>
         Uses the FHIR R4 Da Vinci PAS standard.{op === "inquire" && !fhir.sent ? " The insurer's answer appears after you submit." : ""} Pharmacy drugs would use NCPDP SCRIPT ePA. This example models a medical benefit.
       </p>
@@ -234,12 +234,16 @@ function Request({ width }) {
   </>;
 }
 
-export default function PaPanel({ width, narrow }) {
+function PriorAuth({ width, narrow }) {
   const { t, cs, fold } = useApp();
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead icon={ClipboardCheck} title="Prior authorization">{!narrow && <IconBtn icon={ChevronRight} label="Hide prior authorization" style={{ border: "1px solid transparent" }} onClick={() => fold("right")} />}</PanelHead>
+      <PanelHead side="right" icon={ClipboardCheck} title="Prior authorization" onClose={narrow ? null : () => fold("right")} />
       {cs ? <Request width={width} /> : <NoRequest />}
     </div>
   );
+}
+
+export default function PaPanel(props) {
+  return <SideTheme side="right"><PriorAuth {...props} /></SideTheme>;
 }

@@ -11,7 +11,7 @@ A prior authorization often stalls on one missing document. Staff find the gap b
 
 ## What AuthCare does
 
-AuthCare has three separate panels.
+The patient record is the main software. Two side panels open and close around it.
 
 - **Faxes** holds what came in and what was sent, plus voicemail and email. It is grouped by importance: urgent, to do, waiting for a reply and done. Faxes that are hard to read wait until a person checks them.
 - **Patients** finds a patient by name, condition or record number, and shows their history, tests, medications, conditions and notes.

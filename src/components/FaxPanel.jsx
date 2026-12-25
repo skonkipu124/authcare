@@ -8,7 +8,7 @@ import { useApp } from "../context.js";
 import { niceWhen } from "../lib/time.js";
 import { bindBlocker } from "../state/reducer.js";
 import { bar, human } from "../lib/labels.js";
-import { AiStrip, Btn, IconBtn, PanelHead, SearchBox, Segmented, SlaTimer, Status, Tile } from "./ui.jsx";
+import { AiStrip, Btn, IconBtn, PanelHead, SearchBox, Segmented, SideTheme, SlaTimer, Status, Tile } from "./ui.jsx";
 import DocViewer from "./DocViewer.jsx";
 import VoicePlayer from "./VoicePlayer.jsx";
 
@@ -129,7 +129,7 @@ function Workbench({ item, page, width }) {
                     <label key={f.k} className="block">
                       <span style={{ fontSize: 12, color: bad ? t.gap : t.text2 }}>{FIELD[f.k] || f.k}{f.edited ? " (edited)" : ""}</span>
                       <input value={f.v} disabled={attached || item.status === "RESOLVED"} onChange={(e) => act.send({ type: "EDIT", id: item.id, k: f.k, v: e.target.value })}
-                        className="block w-full rounded-md" style={{ marginTop: 4, padding: "8px 9px", fontSize: 13, color: t.text, backgroundColor: bad ? t.gapBg : t.sub, border: `1px solid ${bad ? t.gap : t.field}` }} />
+                        className="block w-full rounded-md" style={{ marginTop: 4, padding: "8px 9px", fontSize: 13, color: t.text, backgroundColor: bad ? t.gapBg : t.raised, border: `1px solid ${bad ? t.gap : t.field}` }} />
                       {bad && f.suggest && <button type="button" onClick={() => act.send({ type: "EDIT", id: item.id, k: f.k, v: f.suggest })} className="ac-press rounded font-semibold text-left" style={{ fontSize: 12, color: t.accent, padding: "4px 0" }}>{`Use suggestion: ${f.suggest}`}</button>}
                     </label>
                   );
@@ -157,7 +157,7 @@ function Workbench({ item, page, width }) {
   );
 }
 
-export default function FaxPanel({ width, narrow }) {
+function Faxes({ width, narrow }) {
   const { t, s, bench, ai, queueRef, fold } = useApp();
   const [dir, setDir] = useState("ALL");
   const [q, setQ] = useState("");
@@ -166,7 +166,7 @@ export default function FaxPanel({ width, narrow }) {
   const item = bench && s.queue.find((i) => i.id === bench.id);
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead icon={Printer} title="Faxes">{!narrow && <IconBtn icon={ChevronLeft} label="Hide faxes" style={{ border: "1px solid transparent" }} onClick={() => fold("left")} />}</PanelHead>
+      <PanelHead side="left" icon={Printer} title="Faxes" onClose={narrow ? null : () => fold("left")} />
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div className="shrink-0 flex flex-col gap-3" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
           <SearchBox id="fax-search" label="Search faxes" value={q} onChange={setQ} />
@@ -184,4 +184,8 @@ export default function FaxPanel({ width, narrow }) {
       </div>
     </div>
   );
+}
+
+export default function FaxPanel(props) {
+  return <SideTheme side="left"><Faxes {...props} /></SideTheme>;
 }

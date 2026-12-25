@@ -94,6 +94,20 @@ test("a patient can be found, opened and their history read", async ({ page }) =
   await expect(guide(page)).toContainText("Step 1 of 6");
 });
 
+test("the arrows close and open each side panel", async ({ page }) => {
+  const record = page.getByRole("main");
+  const before = (await record.boundingBox()).width;
+  await button(page, "Close faxes").click();
+  await expect(button(page, /^Open Insurance audit/)).toBeHidden();
+  await button(page, "Close prior authorization").click();
+  await expect(button(page, "Fax the clinic for a new test")).toBeHidden();
+  await expect.poll(async () => (await page.getByRole("heading", { level: 1 }).boundingBox()).x).toBeGreaterThan(before / 4);
+  await button(page, "Open faxes").click();
+  await expect(button(page, /^Open Insurance audit/)).toBeVisible();
+  await button(page, "Open prior authorization").click();
+  await expect(button(page, "Fax the clinic for a new test")).toBeVisible();
+});
+
 test("evidence opens the right part of the patient record", async ({ page }) => {
   await button(page, "All patients").click();
   await button(page, /^Tried metformin first/).click();

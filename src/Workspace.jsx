@@ -10,7 +10,7 @@ import PaPanel from "./components/PaPanel.jsx";
 import PatientPanel from "./components/PatientPanel.jsx";
 import PrescriberModal from "./components/PrescriberModal.jsx";
 import AuditDrawer from "./components/AuditDrawer.jsx";
-import Sidecar, { GAP, RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
+import Sidecar, { RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
 import TopBar from "./components/TopBar.jsx";
 import GuideBar from "./components/GuideBar.jsx";
 
@@ -212,7 +212,7 @@ export default function Workspace({ onReset, wasReset }) {
           </nav>
         </> : (
           <div className="relative flex-1 min-h-0 overflow-hidden">
-            <div className="absolute inset-0" style={{ padding: `${GAP}px calc(${w("right")} + ${GAP}px) ${GAP}px calc(${w("left")} + ${GAP}px)`, transition: dragging ? "none" : `padding 300ms ${EASE}` }}><div className="h-full overflow-hidden" style={{ borderRadius: 12, boxShadow: t.card }}><PatientPanel /></div></div>
+            <div className="absolute inset-0" style={{ padding: `0 ${w("right")} 0 ${w("left")}`, transition: dragging ? "none" : `padding 300ms ${EASE}` }}><PatientPanel /></div>
             <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
               <Sidecar which="left" shellW={width} railLabel="Faxes" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <FaxPanel width={inner} />}</Sidecar>
               <Sidecar which="right" shellW={width} railLabel="Prior authorization" rail={cs && <Ring done={4 - open} total={4} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>

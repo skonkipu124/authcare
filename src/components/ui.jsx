@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, Clock, Loader2, Search, X } from "lucide-react";
-import { mono, clock, EASE, cssVars } from "../theme.js";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Search, X } from "lucide-react";
+import { mono, clock, EASE, SIDE, cssVars } from "../theme.js";
 import { Ctx, useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
 
@@ -10,17 +10,23 @@ export function BarTheme({ children }) {
   return <Ctx.Provider value={{ ...app, t: app.t.bar }}><div style={cssVars(app.t.bar)}>{children}</div></Ctx.Provider>;
 }
 
-/* The same dark header on all three panels, so each one reads as its own section. */
-export function PanelHead({ icon: Icon, title, children }) {
-  return <BarTheme><PanelHeadRow icon={Icon} title={title}>{children}</PanelHeadRow></BarTheme>;
+/* Everything inside a side panel reads that panel's tint. */
+export function SideTheme({ side, children }) {
+  const app = useApp();
+  return <Ctx.Provider value={{ ...app, t: SIDE[side] }}><div className="h-full" style={cssVars(SIDE[side])}>{children}</div></Ctx.Provider>;
 }
-function PanelHeadRow({ icon: Icon, title, children }) {
+
+/* Side panel header. The small arrow sits on the edge that faces the patient area. */
+export function PanelHead({ side, icon: Icon, title, onClose }) {
   const { t } = useApp();
+  const left = side === "left";
+  const arrow = onClose && <IconBtn icon={left ? ChevronLeft : ChevronRight} label={`Close ${title.toLowerCase()}`} style={{ width: 30, height: 30, borderColor: t.strong, color: t.text }} onClick={onClose} />;
   return (
-    <header className="shrink-0 flex items-center gap-2" style={{ height: 48, padding: "0 8px 0 16px", backgroundColor: t.panel, color: t.text }}>
-      <Icon size={17} aria-hidden="true" className="shrink-0" />
-      <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 15 }}>{title}</h2>
-      {children}
+    <header className="shrink-0 flex items-center gap-3" style={{ height: 52, padding: left ? "0 12px 0 16px" : onClose ? "0 16px 0 12px" : "0 16px", backgroundColor: t.head, color: t.text }}>
+      {!left && arrow}
+      <Icon size={18} color={t.accent} aria-hidden="true" className="shrink-0" />
+      <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 16 }}>{title}</h2>
+      {left && arrow}
     </header>
   );
 }
@@ -53,9 +59,9 @@ export function Btn({ kind = "secondary", icon: Icon, spin, small, full, childre
   const { t } = useApp();
   const looks = {
     primary: { backgroundColor: t.accent, color: t.accentInk, border: `1px solid ${t.accent}` },
-    secondary: { backgroundColor: t.panel, color: t.text, border: `1px solid ${t.strong}` },
-    demo: { backgroundColor: t.panel, color: t.info, border: `1px dashed ${t.info}` },
-    danger: { backgroundColor: t.panel, color: t.bad, border: `1px solid ${t.bad}66` },
+    secondary: { backgroundColor: t.raised, color: t.text, border: `1px solid ${t.strong}` },
+    demo: { backgroundColor: t.raised, color: t.info, border: `1px dashed ${t.info}` },
+    danger: { backgroundColor: t.raised, color: t.bad, border: `1px solid ${t.bad}66` },
   }[kind];
   return (
     <button type="button" {...rest}
@@ -70,7 +76,7 @@ export function IconBtn({ icon: Icon, label, badge, style, ...rest }) {
   const { t } = useApp();
   return (
     <button type="button" aria-label={label} title={label} {...rest} className="ac-press ac-soft relative inline-flex items-center justify-center rounded-md shrink-0"
-      style={{ width: 32, height: 32, color: t.text2, backgroundColor: t.panel, border: `1px solid ${t.border}`, ...style }}>
+      style={{ width: 32, height: 32, color: t.text2, backgroundColor: t.raised, border: `1px solid ${t.border}`, ...style }}>
       <Icon size={16} aria-hidden="true" />
       {badge != null && <span className="absolute rounded font-bold" style={{ ...mono, top: -8, right: -8, minWidth: 18, padding: "0 4px", fontSize: 11, lineHeight: "16px", textAlign: "center", backgroundColor: t.panel, color: t.accent, border: `1px solid ${t.strong}` }}>{badge}</span>}
     </button>
@@ -83,7 +89,7 @@ export function Segmented({ label, options, value, onChange, full }) {
   const i = Math.max(0, options.findIndex((o) => o[0] === value));
   return (
     <div role="group" aria-label={label} className={`relative grid rounded-md ${full ? "w-full" : ""}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`, backgroundColor: t.sub, border: `1px solid ${t.border}` }}>
-      <span aria-hidden="true" className="absolute rounded-md" style={{ top: 0, bottom: 0, left: 0, width: `${100 / options.length}%`, transform: `translateX(${i * 100}%)`, transition: `transform 300ms ${EASE}`, backgroundColor: t.accentBg, border: `1px solid ${t.accent}` }} />
+      <span aria-hidden="true" className="absolute rounded-md" style={{ top: 0, bottom: 0, left: 0, width: `${100 / options.length}%`, transform: `translateX(${i * 100}%)`, transition: `transform 300ms ${EASE}`, backgroundColor: t.raised, border: `1px solid ${t.accent}` }} />
       {options.map(([v, a, b]) => (
         <button type="button" key={v} aria-pressed={v === value} aria-label={b ? `${a}: ${b}` : a} onClick={() => onChange(v)} className="relative rounded-md whitespace-nowrap overflow-hidden"
           style={{ padding: "7px 12px", color: v === value ? t.accent : t.text2, transition: "color 200ms" }}>
@@ -124,7 +130,7 @@ export function SlaTimer({ deadline }) {
 export function SearchBox({ id, label, value, onChange, onFocus }) {
   const { t } = useApp();
   return (
-    <div className="ac-find flex items-center gap-2 w-full min-w-0 shrink-0" style={{ borderRadius: 8, padding: "0 12px", height: 38, backgroundColor: t.panel, border: `1px solid ${t.field}` }}>
+    <div className="ac-find flex items-center gap-2 w-full min-w-0 shrink-0" style={{ borderRadius: 8, padding: "0 12px", height: 38, backgroundColor: t.raised, border: `1px solid ${t.field}` }}>
       <Search size={15} color={t.muted} aria-hidden="true" className="shrink-0" />
       <input id={id} aria-label={label} placeholder={label} value={value} onFocus={onFocus} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }} className="flex-1 min-w-0" style={{ fontSize: 14, border: 0, backgroundColor: "transparent", color: t.text }} />
       {value && <button type="button" aria-label="Clear search" onClick={() => onChange("")} className="flex items-center justify-center shrink-0" style={{ width: 28, height: 28, color: t.text2 }}><X size={14} /></button>}

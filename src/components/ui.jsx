@@ -17,12 +17,13 @@ export function SideTheme({ side, children }) {
 }
 
 /* Side panel header. Opening and closing belongs to the arrow bar in Sidecar. */
-export function PanelHead({ icon: Icon, title }) {
+export function PanelHead({ icon: Icon, title, children }) {
   const { t } = useApp();
   return (
     <header className="shrink-0 flex items-center gap-3" style={{ height: 44, padding: "0 16px", backgroundColor: t.head, color: t.text }}>
       <Icon size={16} color={t.accent} aria-hidden="true" className="shrink-0" />
       <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 14 }}>{title}</h2>
+      {children}
     </header>
   );
 }

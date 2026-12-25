@@ -6,7 +6,7 @@ import { BASE } from "./lib/time.js";
 import { MAIN } from "./data/requests.js";
 import { REPLIES } from "./data/fixtures.js";
 import { TYPES, coverageOf, orderOf, requestFor, titleOf } from "./lib/records.js";
-import { relevantRequest } from "./lib/worklist.js";
+import { relevantRequest, worklist } from "./lib/worklist.js";
 import { patientBundle } from "./lib/fhir.js";
 import { loadDemo, saveDemo } from "./lib/storage.js";
 import { initialState, isDone, bindBlocker, reducer } from "./state/reducer.js";
@@ -157,7 +157,8 @@ export default function Workspace({ onReset, wasReset }) {
     toTop();
     if (request && !narrow) goTo("pa");
   };
-  const closePatient = () => { setPatientId(null); setRequestId(null); setPages([]); fold("right"); };
+  /* The panel stays as it is and goes back to the list of every request. */
+  const closePatient = () => { setPatientId(null); setRequestId(null); setPages([]); setRecord(false); toTop(); };
   const openRequest = (id) => {
     if (s.cases[id].patient !== patientId) openPatient(s.cases[id].patient, id);
     setRequestId(id);
@@ -272,6 +273,7 @@ export default function Workspace({ onReset, wasReset }) {
   const open = cs ? cs.criteria.filter((c) => !isDone(c)).length : 0;
   const fresh = s.queue.filter((q) => q.status === "NEW").length;
   const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
+  const toDo = worklist(s, now()).filter((x) => x.group === "action").length;
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
@@ -292,7 +294,7 @@ export default function Workspace({ onReset, wasReset }) {
             {view === "pa" && <div className="ac-fade h-full"><PaPanel width={width} narrow /></div>}
           </div>
           <nav aria-label="Sections" className="grid grid-cols-3 shrink-0" style={{ backgroundColor: t.panel, borderTop: `1px solid ${t.border}` }}>
-            {[["queue", "Faxes", Printer, fresh], ["host", "Patients", Users, 0], ["pa", "Prior auth", ClipboardCheck, open]].map(([k, l, Icon, n]) => (
+            {[["queue", "Faxes", Printer, fresh], ["host", "Patients", Users, 0], ["pa", "Prior auth", ClipboardCheck, pc ? open : toDo]].map(([k, l, Icon, n]) => (
               <button type="button" key={k} aria-current={view === k ? "page" : undefined} onClick={() => setView(k)} className="flex flex-col items-center font-semibold" style={{ padding: "8px 4px", fontSize: 11, gap: 3, color: view === k ? t.accent : t.text2, borderTop: `2px solid ${view === k ? t.accent : "transparent"}`, outlineOffset: -3 }}>
                 <Icon size={17} /><span>{l}{n ? ` (${n})` : ""}</span>
               </button>
@@ -303,7 +305,7 @@ export default function Workspace({ onReset, wasReset }) {
             <div className="absolute inset-0" style={{ padding: `0 ${w("right")} 0 ${w("left")}`, transition: dragging ? "none" : `padding 300ms ${EASE}` }}><PatientPanel /></div>
             <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
               <Sidecar which="left" shellW={width} railLabel="Faxes" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <FaxPanel width={inner} />}</Sidecar>
-              <Sidecar which="right" shellW={width} railLabel="Prior authorization" rail={cs && <Ring done={4 - open} total={4} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>
+              <Sidecar which="right" shellW={width} railLabel="Prior authorization" rail={cs ? <Ring done={4 - open} total={4} /> : !pc && toDo > 0 && <RailBadge kind="accent" n={toDo} label={`${toDo} need action`} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>
             </div>
           </div>
         )}

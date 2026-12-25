@@ -132,7 +132,7 @@ test("prior authorization follows the open patient, and faxes do not", async ({ 
   await expect(pa(page).getByText("No prior authorizations")).toBeVisible();
   expect(await faxes.count()).toBe(count);
   await patient(page, "Hannah Lee").click();
-  await expect(button(page, "Open prior authorization")).toBeVisible();
+  await expect(pa(page).getByRole("region", { name: "Needs action" })).toBeVisible();
 });
 
 test("a patient can be found and their full history read", async ({ page }) => {
@@ -159,11 +159,11 @@ test("the arrows open and close each side panel", async ({ page }) => {
   await openFaxes(page);
   await expect(button(page, /^Open Payer request/)).toBeVisible();
   await button(page, "Open prior authorization").click();
-  await expect(pa(page).getByText("No patient selected")).toBeVisible();
+  await expect(pa(page).getByRole("region", { name: "Needs action" })).toBeVisible();
   await button(page, "Close faxes").click();
   await expect(button(page, /^Open Payer request/)).toBeHidden();
   await button(page, "Close prior authorization").click();
-  await expect(pa(page).getByText("No patient selected")).toBeHidden();
+  await expect(pa(page).getByRole("region", { name: "Needs action" })).toBeHidden();
 });
 
 test("the app shows one side panel at a time, and the user can open both", async ({ page }) => {
@@ -268,6 +268,19 @@ test("the list shows what to work on next", async ({ page }) => {
   await expect(pa(page).getByRole("button", { name: /^Humira/ }).first()).toHaveAttribute("aria-pressed", "true");
   await button(page, "All 8").click();
   await expect(rows(page)).toHaveCount(8);
+});
+
+test("with no patient open, prior authorization lists every request by priority", async ({ page }) => {
+  await button(page, "Open prior authorization").click();
+  const todo = pa(page).getByRole("region", { name: "Needs action" }).getByRole("listitem");
+  await expect(todo.first()).toContainText("Marcus Chen");
+  await expect(todo.first()).toContainText("Respond to payer today");
+  await expect(pa(page).getByRole("region", { name: "Approved" })).toContainText("Nothing left to do");
+  await todo.filter({ hasText: "Aimovig" }).getByRole("button").click();
+  await expect(patient(page, "Priya Nair")).toHaveAttribute("aria-expanded", "true");
+  await expect(button(page, "Start appeal")).toBeVisible();
+  await button(page, "All requests").click();
+  await expect(todo.first()).toContainText("Marcus Chen");
 });
 
 test("a payer's question is answered from Faxes", async ({ page }) => {

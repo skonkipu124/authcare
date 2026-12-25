@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1
+
+- With no patient open, Prior authorization lists every request by priority, with its next step. **All requests** returns to the list.
+
 ## 1.7.0
 
 - Made for hospital prior authorization specialists: outside records, lab and cardiology faxes, payer questions and patient calls replace pharmacy-side items.

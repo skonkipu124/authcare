@@ -2,7 +2,7 @@ import { MAIN } from "../data/requests.js";
 import { REPLIES } from "../data/fixtures.js";
 import { isDone } from "../state/reducer.js";
 import { coverageOf, requestsOf } from "./records.js";
-import { addDays, daysOld, isoDay, niceDay } from "./time.js";
+import { addDays, clockTime, daysOld, isoDay, niceDay } from "./time.js";
 
 /* What a specialist has to do next on each request. The list, its filters and the footer all read this. */
 export const RENEW_WITHIN = 60;
@@ -59,6 +59,41 @@ export function nextStep(s, cs, now) {
       return act(c.fax && s.queue.some((q) => q.id === c.fax) ? "Records requested" : `Missing: ${c.title}`);
     }
   }
+}
+
+/* What finishing the next step takes, in one sentence. */
+function howTo(s, cs, now) {
+  const ask = infoRequest(s, cs.id);
+  switch (cs.fsm) {
+    case "READY_TO_SUBMIT": return "All 4 criteria are met.";
+    case "SUBMITTED": case "PENDING_PAYER": return ask ? `The payer asked for more information. Send it by ${clockTime(ask.deadline)}.` : "Nothing to do until the payer decides.";
+    case "DENIED": return cs.p2p === "REQUESTED" ? "Record the outcome of the peer-to-peer." : `Denied: ${cs.denied}. ${cs.p2p ? "Start an appeal." : "Request a peer-to-peer or start an appeal."}`;
+    case "APPEAL": return "Nothing to do until the payer decides.";
+    case "APPROVED": {
+      const open = followUps(cs).filter((f) => !f.at).map((f) => f.label.toLowerCase());
+      if (open.length) return `Approved. To close it: ${open.join(", then ")}.`;
+      return renewalDue(cs, now) ? `The approval ends in ${authOf(cs, now).left} days.` : "Complete. Nothing left to do.";
+    }
+    default: {
+      const c = cs.criteria.find((k) => !isDone(k));
+      return !c || c.id === "c4" ? "The other 3 criteria are met." : c.why || c.rule;
+    }
+  }
+}
+
+/* Every patient's requests, the most pressing first: a payer waiting for an answer today, then requests that can go out,
+   missing documents, approvals to close, and last what has a later date. An expedited request goes before others of its kind. */
+export function worklist(s, now) {
+  const rank = (cs) => {
+    if (infoRequest(s, cs.id)) return 0;
+    const at = ["READY_TO_SUBMIT", "MISSING_DOCS", "DRAFT"].indexOf(cs.fsm);
+    if (at >= 0) return at === 0 ? 1 : 2;
+    return cs.fsm === "APPROVED" && followUps(cs).some((f) => !f.at) ? 3 : 4;
+  };
+  const due = (cs) => (cs.fsm === "DENIED" ? appealBy(s, cs) : cs.fsm === "APPROVED" ? authOf(cs, now).to : isoDay(cs.history[0][1]));
+  return Object.values(s.cases).filter((cs) => !s.records[cs.patient].removed)
+    .map((cs) => ({ cs, ...nextStep(s, cs, now), how: howTo(s, cs, now), rank: rank(cs), due: due(cs) }))
+    .sort((a, b) => a.rank - b.rank || (b.cs.priority === "expedited") - (a.cs.priority === "expedited") || a.due.localeCompare(b.due));
 }
 
 /* The request to show first for a patient: one that needs action, then one with the payer, then the rest. */

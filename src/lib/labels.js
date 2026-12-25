@@ -7,7 +7,7 @@ const LABEL = {
   FAX_RX: "Prescription", INSURANCE_AUDIT: "Insurance audit", PA_CORRESPONDENCE: "Prior authorization", REFILL_REQUEST: "Refill request", PROMOTIONAL_SPAM: "Advertising",
   AUTO_FILLED: "Done", ATTESTED: "Signed", MISSING_DOC: "Missing", NEEDS_CLINICAL_ATTESTATION: "Needs signature", ATTACHED_TO_PA: "Added to prior authorization", FAILED_FAX: "Failed",
   WAITING_ON_CLINIC: "Waiting for the clinic", RESOLVED: "Done", IN_PROGRESS: "Being checked", CLAIMED: "Assigned to you", UNCLAIMED: "Not assigned",
-  MISSING_DOCS: "Missing information", READY_TO_SUBMIT: "Ready to submit", PENDING_PAYER: "With the insurer", APPEAL: "Appeal started",
+  MISSING_DOCS: "Missing information", READY_TO_SUBMIT: "Ready to submit", PENDING_PAYER: "With the insurer", APPEAL: "Appeal started", ON_FILE: "On file",
 };
 export const human = (code) => LABEL[code] || code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 

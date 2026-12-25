@@ -18,7 +18,7 @@ export default function PrescriberModal() {
   const facts = cs.criteria.slice(0, 3).filter(isDone);
   const waiting = facts.length < 3;
   const signed = cs.attestation;
-  const fact = (c) => c.fact || `HbA1c ${c.lab.value}%, taken ${niceDay(c.lab.date)}`;
+  const fact = (c) => c.fact || (c.ev[0] || {}).label;
   return (
     <div className="ac-fade absolute inset-0 flex items-center justify-center" style={{ zIndex: 50, padding: 16, backgroundColor: t.scrim }} onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Prescriber review and signature" className="ac-rise ac-scroll w-full" style={{ borderRadius: 10, maxWidth: 560, maxHeight: "100%", backgroundColor: t.panel, color: t.text, border: `1px solid ${t.border}`, boxShadow: t.shadow, outline: "none" }}>
@@ -44,8 +44,8 @@ export default function PrescriberModal() {
           ) : waiting ? (
             <div style={{ paddingLeft: 13, ...bar(t, "gap") }}>
               <div className="font-semibold" style={{ fontSize: 14, color: t.gap }}>Not ready for the prescriber yet</div>
-              <p style={{ margin: "8px 0 12px", fontSize: 13, lineHeight: "20px", color: t.text }}>{req.waiting}</p>
-              <Btn kind="primary" icon={ClipboardCheck} onClick={() => goCriterion("c3")}>Go to what is missing</Btn>
+              <p style={{ margin: "8px 0 12px", fontSize: 13, lineHeight: "20px", color: t.text }}>{req.waiting || "Some proof is still missing. AuthCare waits for it, so the prescriber is asked only once."}</p>
+              <Btn kind="primary" icon={ClipboardCheck} onClick={() => goCriterion(cs.criteria.find((c) => !isDone(c)).id)}>Go to what is missing</Btn>
             </div>
           ) : (
             <div className="rounded-lg" style={{ padding: 16, border: `1px solid ${t.accent}`, backgroundColor: t.sub }}>

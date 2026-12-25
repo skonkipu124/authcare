@@ -24,7 +24,7 @@ export function guideStep(s, requestId, patientId) {
     case "DENIED":
       return { n: 6, target: "footer", text: "Denied. Start the appeal with the information already collected." };
     case "APPROVED":
-      return { end: true, text: "Approved. Next, look through other patients, check the handwritten fax, or open the activity log." };
+      return { end: true, text: "Approved. Next, open any medication, test or visit, or start a request from another patient's medication." };
     case "APPEAL":
       return { end: true, text: "Appeal opened. Reset the demo to try the approval, or open the activity log to see every step." };
     default:

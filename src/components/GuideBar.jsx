@@ -1,6 +1,6 @@
 import { Compass, X } from "lucide-react";
 import { useApp } from "../context.js";
-import { MAIN, REQUESTS } from "../data/requests.js";
+import { MAIN } from "../data/requests.js";
 import { GUIDE_STEPS, guideStep } from "../lib/guide.js";
 import { Btn, IconBtn } from "./ui.jsx";
 
@@ -17,7 +17,7 @@ export default function GuideBar({ width }) {
         <span className={`font-bold whitespace-nowrap ${small ? "block" : ""}`} style={{ fontSize: 13, color: t.accent }}>{label}</span>
         <span>{step.text}</span>
       </p>
-      {(step.other || step.open) && <Btn small onClick={() => openPatient(REQUESTS[MAIN].patient, MAIN)}>Open Maya</Btn>}
+      {(step.other || step.open) && <Btn small onClick={() => openPatient(s.cases[MAIN].patient, MAIN)}>Open Maya</Btn>}
       {step.target && <Btn small onClick={() => goCriterion(step.target)}>Show me</Btn>}
       <IconBtn icon={X} label="Hide guide" onClick={() => setGuide(false)} style={{ width: 28, height: 28, backgroundColor: "transparent", border: "1px solid transparent" }} />
     </section>

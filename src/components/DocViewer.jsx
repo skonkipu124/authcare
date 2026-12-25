@@ -31,6 +31,7 @@ function FaxPage({ page, n, total }) {
       {Array.from({ length: page.body || 0 }, (_, i) => (
         <rect key={i} x="20" y={top + page.rows.length * 25 + 8 + i * 12} width={[272, 250, 264, 190, 228][i % 5]} height="4" rx="2" fill={t.paperLine} />
       ))}
+      {page.text && <foreignObject x="20" y={top + page.rows.length * 25} width="280" height={396 - top - page.rows.length * 25}><p style={{ margin: 0, fontSize: 11, lineHeight: "16px", color: t.ink, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{page.text}</p></foreignObject>}
       {hand && <g fill={t.ink} opacity="0.3"><ellipse cx="169" cy="150" rx="13" ry="8" transform="rotate(-18 169 150)" /><ellipse cx="190" cy="101" rx="8" ry="6" /><ellipse cx="230" cy="250" rx="30" ry="11" opacity="0.4" /></g>}
       {page.sign && <g>
         <text x="180" y="366" fontSize="17" fill={t.ink} style={{ fontFamily: '"Segoe Script", "Bradley Hand", cursive', fontStyle: "italic" }}>{page.sign}</text>

@@ -1,6 +1,6 @@
 # Architecture
 
-AuthCare is a static single-page app. State lives in memory, and a reload or **Reset demo** returns it to the start.
+AuthCare is a static single-page app. State is saved in the browser's local storage, so a reload carries on. **Reset demo** clears it.
 
 ```
 src/
@@ -13,7 +13,9 @@ src/
   data/patients.js     Synthetic patients: chart, medications and notes
   data/requests.js     Synthetic prior authorizations, each tied to one patient and medication
   state/reducer.js     Workflow states, evidence checks and the audit log
-  lib/fhir.js          Builds the FHIR preview from the current case
+  lib/records.js       Record types, links between records, validation and search
+  lib/storage.js       Saves and loads the demo in this browser
+  lib/fhir.js          Turns records and requests into FHIR R4 JSON
   lib/guide.js         Works out the current guide step from the current case
   lib/history.js       Builds a patient's history from the chart, faxes and request
   lib/labels.js        Readable names and tones for status codes
@@ -23,7 +25,7 @@ e2e/                   Browser tests
 
 ## State
 
-Changes to cases and documents go through the reducer in `src/state/reducer.js`. Components send actions and do not edit case data.
+State is `{ queue, records, cases, audit }`. Changes go through the reducer in `src/state/reducer.js`. Components send actions and do not edit data.
 
 ```
 DRAFT → MISSING_DOCS → READY_TO_SUBMIT → SUBMITTED → PENDING_PAYER → APPROVED
@@ -31,6 +33,14 @@ DRAFT → MISSING_DOCS → READY_TO_SUBMIT → SUBMITTED → PENDING_PAYER → A
 ```
 
 The `FSM` table lists the allowed moves, and any other move is ignored. `bindBlocker` returns the reason a document cannot be used as evidence, or `null` when it can. Every state change adds a row to the audit log.
+
+## Records
+
+`records` is one flat map of every patient, medication, test, condition, allergy, visit and insurance plan. Each has an `id`, a `type` and a `pid` (the patient). `TYPES` in `lib/records.js` describes the fields of each type, and the form, validation and record page are all built from it, so a new field needs one entry there.
+
+A requirement holds a rule (`link`), not a copy of the evidence. After every change, `syncRequests` checks the rules of each unsent request against the records. If a signed request loses its proof, it returns to `MISSING_DOCS` and needs a new signature. Requests that were sent are left alone.
+
+If the shape of the state changes, raise `VERSION` in `lib/storage.js` so old saved demos are ignored.
 
 ## Demo clock
 

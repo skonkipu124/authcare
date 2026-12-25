@@ -47,7 +47,7 @@ export const QUEUE = [
   },
   {
     id: "FAX-108", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at: ts("2026-12-07T16:12"), who: "Priya Nair",
-    title: "Request for earlier migraine records", corr: "CORR-82", disposition: "DELIVERED",
+    title: "Request for earlier migraine records", corr: "CORR-82", disposition: "DELIVERED", canReply: true,
     pages: [{ title: "Medication Records Request", from: "AuthCare Intake", rows: [["To", "Lakeside Clinic"], ["Fax", "(555) 016-7741"], ["Patient", "Priya Nair"], ["Need", "Rizatriptan dates and dose", true], ["Ref", "CORR-82"]], body: 3 }],
     fields: [F("patientName", "Priya Nair"), F("requested", "Rizatriptan dates and dose"), F("correlationId", "CORR-82")],
   },
@@ -59,7 +59,7 @@ export const QUEUE = [
   },
   {
     id: "VM-106", dir: "INBOUND", channel: "VOICEMAIL", cat: "REFILL_REQUEST", status: "NEW", conf: 0.91, at: ts("2026-12-08T07:18"), who: "Maya Alvarez",
-    title: "Metformin refill request",
+    title: "Metformin refill request", refill: "med-alvarez-metformin-1000-mg",
     transcript: [["Hi, this is", 0], ["Maya Alvarez", 2, 1], ["calling about my", 5], ["metformin", 8, 1], ["refill. I have about", 10], ["five days left", 13, 1], ["and I'd like to", 16], ["pick it up Thursday", 18, 1], ["if that works. Thank you.", 21]],
     fields: [...MAYA.slice(0, 1), F("drugName", "Metformin HCl 1000 mg"), F("daysRemaining", "5"), F("pickup", "Thursday")],
   },
@@ -71,9 +71,24 @@ export const QUEUE = [
   },
 ];
 
-export const LAB_REPLY = {
-  id: "FAX-202", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "NEW", conf: 0.96, who: "Maya Alvarez",
-  title: "HbA1c lab report from clinic", corr: CORR_MAYA, binds: [{ crit: "c3", page: 1 }],
-  pages: [{ title: "Laboratory Report", from: "(555) 014-2280", rows: [["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Collected", "2026-12-02"], ["LOINC", "4548-4"], ["HbA1c", "8.1%   HIGH", true], ["Ref range", "4.0 – 5.6%"], ["Ref", CORR_MAYA]], sign: "D. Okafor", body: 2 }],
-  fields: [...MAYA, F("loinc", "4548-4"), F("value", "8.1%"), F("collected", "2026-12-02")],
+/* What the clinic sends back when the demo plays a reply. `adds` is the record filed to the chart once staff accept the fax. */
+export const REPLIES = {
+  "OUT-201": {
+    toast: "The clinic replied: HbA1c 8.1%",
+    item: {
+      id: "FAX-202", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "NEW", conf: 0.96, who: "Maya Alvarez",
+      title: "HbA1c lab report from clinic", corr: CORR_MAYA, binds: [{ crit: "c3", page: 1 }],
+      pages: [{ title: "Laboratory Report", from: "(555) 014-2280", rows: [["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Collected", "2026-12-02"], ["LOINC", "4548-4"], ["HbA1c", "8.1%   HIGH", true], ["Ref range", "4.0 – 5.6%"], ["Ref", CORR_MAYA]], sign: "D. Okafor", body: 2 }],
+      fields: [...MAYA, F("loinc", "4548-4"), F("value", "8.1%"), F("collected", "2026-12-02")],
+    },
+  },
+  "FAX-108": {
+    toast: "The clinic replied with the rizatriptan records",
+    item: {
+      id: "FAX-203", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "NEW", conf: 0.95, who: "Priya Nair", request: "pa-nurtec",
+      title: "Rizatriptan records from Lakeside Clinic", corr: "CORR-82", binds: [{ crit: "c3", page: 1 }],
+      pages: [{ title: "Medication Record", from: "(555) 016-7741", rows: [["Patient", "Priya Nair"], ["DOB", "1990-05-17"], ["Drug", "Rizatriptan 10 mg", true], ["Used", "Jan to Jun 2025"], ["Result", "Little relief, stopped"], ["Ref", "CORR-82"]], sign: "L. Moreau", body: 2 }],
+      fields: [F("patientName", "Priya Nair"), F("dob", "1990-05-17"), F("drugName", "Rizatriptan 10 mg"), F("sig", "1 tablet at the start of a migraine"), F("collected", "2025-01-14")],
+    },
+  },
 };

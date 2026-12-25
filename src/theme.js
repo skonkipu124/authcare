@@ -59,15 +59,15 @@ html, body { margin: 0; }
 .ac-root *, .ac-root *::before, .ac-root *::after { box-sizing: border-box; }
 .ac-root button { cursor: pointer; font-family: inherit; }
 .ac-root button:disabled { cursor: not-allowed; opacity: .55; }
-.ac-root button, .ac-root input, .ac-root textarea { outline: none; }
-.ac-root button:focus-visible, .ac-root input:focus-visible, .ac-root textarea:focus-visible, .ac-root [tabindex]:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: 2px; }
+.ac-root button, .ac-root input, .ac-root textarea, .ac-root select { outline: none; font-family: inherit; }
+.ac-root button:focus-visible, .ac-root input:focus-visible, .ac-root textarea:focus-visible, .ac-root select:focus-visible, .ac-root [tabindex]:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: 2px; }
 .ac-root input::placeholder, .ac-root textarea::placeholder { color: var(--ac-muted); opacity: 1; }
 .ac-press { transition: transform 140ms ${EASE}, background-color 180ms, border-color 180ms, color 180ms, box-shadow 180ms; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
 .ac-fill { transition: background-color 180ms, color 180ms; }
 .ac-glance { padding: 4px 20px 20px 72px; }
-.ac-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.ac-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 @media (max-width: 560px) { .ac-glance { padding-left: 20px; } }
 .ac-bar:hover .ac-fill { background-image: none !important; background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }

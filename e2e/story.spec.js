@@ -39,10 +39,10 @@ test("the guide leads from missing lab to approval", async ({ page }) => {
   await openMaya(page);
   await button(page, "See patient history").click();
   await page.getByRole("tab", { name: "Overview" }).click();
-  const lab = page.getByRole("region", { name: "Tests" }).getByRole("button", { name: /HbA1c/ });
-  await expect(lab).toContainText("Waiting for result");
+  const lab = page.getByRole("region", { name: "Latest tests" }).getByRole("button", { name: /^HbA1c/ });
+  await expect(lab).toHaveCount(1);
   await attachLab(page);
-  await expect(lab).toContainText("Result received");
+  await expect(lab.first()).toContainText("8.1%");
   await submit(page);
   await button(page, "Approve", { exact: true }).click();
   await expect(guide(page)).toContainText("Story complete");
@@ -113,6 +113,7 @@ test("prior authorization follows the open patient, and faxes do not", async ({ 
   await expect(pa(page).getByText("For Priya Nair", { exact: false })).toBeVisible();
   await page.getByRole("main").getByRole("button", { name: /^Aimovig/ }).click();
   await expect(button(page, "Start appeal")).toBeVisible();
+  await button(page, "Back").click();
   await patient(page, "Hannah Lee").click();
   await expect(pa(page).getByText("No prior authorizations")).toBeVisible();
   expect(await faxes.count()).toBe(count);
@@ -157,6 +158,7 @@ test("an arrow bar resizes its panel by drag or keyboard, and closes only on a c
   const bar = button(page, "Close faxes");
   const width = async () => Math.round((await panel.boundingBox()).width);
   await expect.poll(width).toBeGreaterThan(440);
+  await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const start = await width();
   const b = await bar.boundingBox();
   await page.mouse.move(b.x + 14, b.y + 100);
@@ -178,7 +180,8 @@ test("evidence opens the right part of the patient record", async ({ page }) => 
   await openMaya(page);
   await button(page, /^Tried metformin first/).click();
   await button(page, "Refill history, 120 days").click();
-  await expect(page.getByText("120 days filled, Aug to Nov 2026", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Metformin 1000 mg");
+  await expect(page.getByRole("region", { name: "Refills" })).toContainText("Nov 13, 2026");
 });
 
 test("the guide can be hidden, shown again, and reset", async ({ page }) => {
@@ -189,6 +192,112 @@ test("the guide can be hidden, shown again, and reset", async ({ page }) => {
   await attachLab(page);
   await button(page, "Reset demo").click();
   await expect(guide(page)).toContainText("Step 1 of 6");
+});
+
+const main = (page) => page.getByRole("main");
+
+test("every medication of every patient opens", async ({ page }) => {
+  for (const name of ["Maya Alvarez", "Marcus Chen", "Grace Thompson", "Samuel Ortiz", "Priya Nair", "Elena Rossi", "Walter Briggs", "Hannah Lee"]) {
+    await patient(page, name).click();
+    const meds = main(page).getByRole("region", { name: "Medications" }).getByRole("button", { name: /^(?!Add)/ });
+    const n = await meds.count();
+    expect(n).toBeGreaterThan(0);
+    for (let i = 0; i < n; i++) {
+      await meds.nth(i).click();
+      await expect(main(page).getByText(`Medication for ${name}`)).toBeVisible();
+      await button(page, "Back").click();
+    }
+  }
+});
+
+test("an edit shows everywhere the medication appears", async ({ page }) => {
+  await openMaya(page);
+  await main(page).getByRole("button", { name: /^Mounjaro/ }).click();
+  await main(page).getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Medication and strength").fill("Mounjaro 5 mg/0.5 mL");
+  await button(page, "Save").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mounjaro 5 mg/0.5 mL");
+  await expect(pa(page).getByRole("button", { name: "Mounjaro 5 mg/0.5 mL" })).toBeVisible();
+  await button(page, "Undo").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mounjaro 2.5 mg/0.5 mL");
+});
+
+test("a result entered by hand completes the request, and survives a reload", async ({ page }) => {
+  await openMaya(page);
+  await button(page, "Enter a result").click();
+  await button(page, "Save").click();
+  await expect(page.getByText("Result is needed")).toBeVisible();
+  await page.getByLabel("Result", { exact: true }).fill("7.9%");
+  await button(page, "Save").click();
+  await expect(guide(page)).toContainText("Step 4 of 6");
+  await page.reload();
+  await openMaya(page);
+  await expect(guide(page)).toContainText("Step 4 of 6");
+  await button(page, "Reset demo").click();
+  await openMaya(page);
+  await expect(guide(page)).toContainText("Step 1 of 6");
+});
+
+test("a request can start from a medication that has none", async ({ page }) => {
+  await patient(page, "Walter Briggs").click();
+  await main(page).getByRole("button", { name: /^Metoprolol/ }).click();
+  await button(page, "Start prior authorization").click();
+  await expect(pa(page).getByText("3 of 4 done")).toBeVisible();
+  await button(page, "Open for Dr. Daniel Okafor").click();
+  await page.getByText("It is working and should continue").click();
+  await button(page, /Sign and confirm/).click();
+  await button(page, "Submit to insurer").click();
+  await button(page, "Approve", { exact: true }).click();
+  await expect(pa(page).getByText(/^Approved. Reference/)).toBeVisible();
+});
+
+test("records can be removed, restored, refilled and found by search", async ({ page }) => {
+  await page.getByLabel("Find a patient").fill("atorvastatin");
+  const hits = page.getByRole("region", { name: /^Records/ });
+  await expect(hits.getByRole("button", { name: /^Atorvastatin/ }).first()).toBeVisible();
+  await hits.getByRole("button", { name: /^Atorvastatin.*Walter Briggs/ }).click();
+  await button(page, "Record refill").click();
+  await expect(page.getByRole("region", { name: "Refills" })).toContainText("Dec 8, 2026");
+  await button(page, "Remove").click();
+  await expect(main(page).getByRole("button", { name: /^Atorvastatin/ })).toHaveCount(0);
+  await button(page, "Undo").last().click();
+  await expect(main(page).getByRole("button", { name: /^Atorvastatin/ })).toBeVisible();
+});
+
+test("a new patient can be added and given a record", async ({ page }) => {
+  await button(page, "New patient").click();
+  await page.getByLabel("Full name").fill("Test Person");
+  await page.getByLabel("Date of birth").fill("1980-01-02");
+  await page.getByLabel("Record number").fill("MRN-1");
+  await button(page, "Save").click();
+  await expect(patient(page, "Test Person")).toHaveAttribute("aria-expanded", "true");
+  await button(page, "Add medication").click();
+  await page.getByLabel("Medication and strength").fill("Example 10 mg");
+  await page.getByLabel("Directions").fill("1 tablet daily");
+  await page.getByLabel("Quantity").fill("30 tablets / 30 days");
+  await button(page, "Save").click();
+  await button(page, "Start prior authorization").click();
+  await expect(pa(page).getByText("0 of 4 done")).toBeVisible();
+});
+
+test("faxes and the activity log lead to the records", async ({ page }) => {
+  await button(page, "Open faxes").click();
+  await button(page, "New fax").click();
+  await page.getByLabel("Subject").fill("Medication list");
+  await page.getByLabel("Message").fill("Please send the current list.");
+  await button(page, /^Send fax/).click();
+  await expect(button(page, /^Open Medication list/)).toBeVisible();
+  await button(page, /^Open Metformin refill/).click();
+  await button(page, "Refill Metformin 1000 mg").click();
+  await button(page, "Open Maya Alvarez").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maya Alvarez");
+  await button(page, "Activity log").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Maya Alvarez, Metformin 1000 mg" }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Metformin 1000 mg");
+  const download = page.waitForEvent("download");
+  await main(page).getByRole("button", { name: "Maya Alvarez" }).click();
+  await button(page, "Export data").click();
+  expect((await download).suggestedFilename()).toBe("maya-alvarez-fhir.json");
 });
 
 for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [960, 640], [1056, 680], [1280, 620], [1440, 860], [1920, 1080]]) {

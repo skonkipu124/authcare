@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 (2026-12-25)
+
+- Every medication, test, condition, allergy, visit, insurance plan and patient opens as a record with its connections and changes
+- Add, edit, stop, refill and remove records, with undo
+- Prior authorizations update when the chart changes, and can start from any medication
+- Search finds medications and tests as well as patients
+- New faxes can be sent, and faxes, history and the activity log lead to the records
+- View a record or export a patient as FHIR R4 JSON
+- Changes stay in the browser until Reset demo
+
 ## 1.3.0 (2026-12-25)
 
 - The app opens on a list of eight patients with both side panels closed

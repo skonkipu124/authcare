@@ -10,6 +10,11 @@ export const daysOld = (day, now) => {
   return Number.isNaN(t) ? null : Math.floor((Date.parse(`${isoDay(now)}T00:00:00Z`) - t) / DAY);
 };
 
+export const ageOn = (dob, now) => {
+  const today = isoDay(now);
+  return Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) - (today.slice(5) < dob.slice(5) ? 1 : 0);
+};
+
 /* Dates people read. Stored and exchanged values stay ISO. */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const niceDay = (day) => {

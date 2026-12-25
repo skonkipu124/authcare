@@ -3,17 +3,25 @@ import { Activity, Lock, User, X } from "lucide-react";
 import { SANS } from "../theme.js";
 import { useApp } from "../context.js";
 import { clockTime, isoDay, niceDay } from "../lib/time.js";
-import { PATIENTS } from "../data/patients.js";
-import { REQUESTS } from "../data/requests.js";
+import { orderOf, titleOf } from "../lib/records.js";
 import { ROLE, human } from "../lib/labels.js";
 import { isHuman } from "../state/reducer.js";
 import { Chip, IconBtn, Segmented } from "./ui.jsx";
 import { useDialog } from "../hooks/useDialog.js";
 
 export default function AuditDrawer() {
-  const { t, s, setAuditOpen } = useApp();
+  const { t, s, setAuditOpen, openRecord, openRequest, openDoc } = useApp();
   const ref = useDialog(() => setAuditOpen(false));
   const [who, setWho] = useState("all");
+  /* What a row is about, and how to open it. */
+  const about = (id) => {
+    const rec = s.records[id];
+    const cs = s.cases[id];
+    const fax = s.queue.find((q) => q.id === id);
+    if (rec) return { name: rec.type === "patient" ? rec.name : `${s.records[rec.pid].name}, ${titleOf(rec)}`, open: rec.removed ? null : () => openRecord(id) };
+    if (cs) return { name: `${s.records[cs.patient].name}, ${orderOf(s.records, cs).brief}`, open: () => openRequest(id) };
+    return fax ? { name: `${fax.title}, ${id}`, open: () => openDoc(id, 1) } : { name: id };
+  };
   const rows = [...s.audit].reverse().filter((e) => who === "all" || (who === "human") === isHuman(e.role));
   return (
     <div className="ac-fade absolute inset-0 flex justify-end" style={{ zIndex: 50, backgroundColor: t.scrim }} onClick={(e) => { if (e.target === e.currentTarget) setAuditOpen(false); }}>
@@ -24,13 +32,18 @@ export default function AuditDrawer() {
           <Segmented full label="Who did it" value={who} onChange={setWho} options={[["all", "All"], ["human", "People"], ["auto", "Automated"]]} />
         </header>
         <ol className="ac-scroll flex-1" style={{ margin: 0, padding: "4px 16px 16px", listStyle: "none" }}>
-          {rows.map((e) => (
-            <li key={e.seq} style={{ padding: "12px 0", borderBottom: `1px solid ${t.border}` }}>
-              <div className="flex items-center gap-2" style={{ fontSize: 12, color: t.text2 }}><span>{niceDay(isoDay(e.at))}, {clockTime(e.at)}</span><span className="ml-auto" style={{ fontFamily: SANS }}><Chip kind={isHuman(e.role) ? "accent" : "plain"} icon={isHuman(e.role) ? User : Activity}>{ROLE[e.role] || e.role}</Chip></span></div>
-              <div className="font-semibold" style={{ marginTop: 4, fontSize: 13, lineHeight: "20px" }}>{e.action}</div>
-              <div style={{ marginTop: 4, fontSize: 12, lineHeight: "16px", color: t.text2, overflowWrap: "anywhere" }}>{REQUESTS[e.entity] ? `${PATIENTS[REQUESTS[e.entity].patient].name}, ${REQUESTS[e.entity].order.brief}` : e.entity}{/^[A-Z_]+$/.test(e.to) ? `, now ${human(e.to).toLowerCase()}` : ""}</div>
-            </li>
-          ))}
+          {rows.map((e) => {
+            const { name, open } = about(e.entity);
+            return (
+              <li key={e.seq} style={{ padding: "12px 0", borderBottom: `1px solid ${t.border}` }}>
+                <div className="flex items-center gap-2" style={{ fontSize: 12, color: t.text2 }}><span>{niceDay(isoDay(e.at))}, {clockTime(e.at)}</span><span className="ml-auto" style={{ fontFamily: SANS }}><Chip kind={isHuman(e.role) ? "accent" : "plain"} icon={isHuman(e.role) ? User : Activity}>{ROLE[e.role] || e.role}</Chip></span></div>
+                <div className="font-semibold" style={{ marginTop: 4, fontSize: 13, lineHeight: "20px" }}>{e.action}{/^[A-Z_]+$/.test(e.to) && !["SAVED", "REFILLED", "REMOVED", "RESTORED"].includes(e.to) && <span className="font-medium" style={{ color: t.text2 }}>, now {human(e.to).toLowerCase()}</span>}</div>
+                {open
+                  ? <button type="button" onClick={() => { setAuditOpen(false); open(); }} className="ac-tap font-medium text-left" style={{ fontSize: 12, lineHeight: "18px", color: t.accent, overflowWrap: "anywhere" }}>{name}</button>
+                  : <div style={{ marginTop: 4, fontSize: 12, lineHeight: "18px", color: t.text2, overflowWrap: "anywhere" }}>{name}</div>}
+              </li>
+            );
+          })}
         </ol>
       </div>
     </div>

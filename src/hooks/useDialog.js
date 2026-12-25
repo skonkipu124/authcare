@@ -11,7 +11,7 @@ export function useDialog(onClose) {
     const onKey = (e) => {
       if (e.key === "Escape") { e.stopPropagation(); close.current(); }
       if (e.key !== "Tab" || !node) return;
-      const els = [...node.querySelectorAll("button:not(:disabled), input, textarea")];
+      const els = [...node.querySelectorAll("button:not(:disabled), input, textarea, select")];
       if (!els.length) return;
       const first = els[0];
       const last = els[els.length - 1];

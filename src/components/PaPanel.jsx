@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity, AlertTriangle, Check, CheckCircle2, ChevronDown, ClipboardCheck, Copy, Eye, FileText, Loader2, Lock,
-  Play, Send, ShieldCheck, Stethoscope, X,
+  Activity, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, Copy, Eye, FileText, Loader2, Lock,
+  Play, Plus, Send, ShieldCheck, Stethoscope, X,
 } from "lucide-react";
 import { code } from "../theme.js";
 import { useApp } from "../context.js";
-import { isoDay, daysOld, niceDay } from "../lib/time.js";
-import { LAB_LIMIT, PRESCRIBER } from "../data/fixtures.js";
-import { requestsOf } from "../data/requests.js";
+import { isoDay, niceDay } from "../lib/time.js";
+import { PRESCRIBER, REPLIES } from "../data/fixtures.js";
+import { TYPES, orderOf, requestsOf } from "../lib/records.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
 import { human, STEPS, STEP_LABEL } from "../lib/labels.js";
@@ -82,10 +82,10 @@ function AccessKey() {
 }
 
 function FhirPreview() {
-  const { t, pc, req, cs } = useApp();
+  const { t, s, pc, coverage, req, cs } = useApp();
   const [op, setOp] = useState("submit");
   const [res, setRes] = useState("Claim");
-  const fhir = buildFhir(pc, req, cs);
+  const fhir = buildFhir(pc, coverage, req, cs, s.records);
   const set = fhir[op];
   const key = set[res] ? res : Object.keys(set)[0];
   const text = JSON.stringify(set[key], null, 2);
@@ -111,36 +111,44 @@ const CRIT_LOOK = {
   AUTO_FILLED: ["ok", CheckCircle2], ATTESTED: ["ok", ShieldCheck], MISSING_DOC: ["gap", AlertTriangle], NEEDS_CLINICAL_ATTESTATION: ["gap", Lock],
 };
 
-function LabActions() {
+/* Asking the clinic for proof: send the fax, play the reply, then add it. */
+function ClinicFax({ c }) {
   const { t, s, requestLab, simulateReply, sendToPa, openDoc, busy } = useApp();
-  const out = s.queue.find((q) => q.id === "OUT-201");
-  const reply = s.queue.find((q) => q.id === "FAX-202");
+  const out = s.queue.find((q) => q.id === c.fax);
+  const reply = s.queue.find((q) => q.id === REPLIES[c.fax].item.id);
   if (reply) {
     return (
       <div className="flex flex-col gap-2">
-        <p style={{ margin: 0, fontSize: 13, lineHeight: "20px", color: t.text2 }}>The clinic sent a new result: {fieldOf(reply, "value")}, taken {niceDay(fieldOf(reply, "collected"))}. Check the fax, then add it.</p>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: "20px", color: t.text2 }}>The clinic replied: {fieldOf(reply, "value") ? `${fieldOf(reply, "value")}, taken ${niceDay(fieldOf(reply, "collected"))}` : fieldOf(reply, "drugName")}. Check the fax, then add it.</p>
         <div className="flex flex-wrap gap-2">
-          <Btn kind="primary" icon={Check} disabled={busy} onClick={() => sendToPa("FAX-202")}>Add to request</Btn>
-          <Btn icon={Eye} onClick={() => openDoc("FAX-202", 1)}>View fax</Btn>
+          <Btn kind="primary" icon={Check} disabled={busy} onClick={() => sendToPa(reply.id)}>Add to request</Btn>
+          <Btn icon={Eye} onClick={() => openDoc(reply.id, 1)}>View fax</Btn>
         </div>
       </div>
     );
   }
-  if (out) {
-    const ok = out.disposition === "DELIVERED";
-    return (
-      <div className="flex flex-col gap-2 items-start">
-        <Status kind={ok ? "ok" : "info"}>{ok ? "Request delivered to the clinic" : "Sending the request"}</Status>
-        {ok && <Btn kind="demo" icon={Play} disabled={busy} onClick={simulateReply}>Play the clinic&apos;s reply</Btn>}
-      </div>
-    );
-  }
-  return <Btn kind="primary" icon={Send} disabled={busy} onClick={requestLab}>Fax the clinic for a new test</Btn>;
+  if (!out) return <Btn kind="primary" icon={Send} disabled={busy} onClick={requestLab}>Fax the clinic for a new test</Btn>;
+  const ok = out.disposition === "DELIVERED";
+  return (
+    <div className="flex flex-col gap-2 items-start">
+      <Status kind={ok ? "ok" : "info"}>{ok ? "Request delivered to the clinic" : "Sending the request"}</Status>
+      {ok && <div className="flex flex-wrap gap-2"><Btn kind="demo" icon={Play} disabled={busy} onClick={() => simulateReply(out.id)}>Play the clinic&apos;s reply</Btn><Btn icon={Eye} onClick={() => openDoc(out.id, 1)}>View fax</Btn></div>}
+    </div>
+  );
+}
+
+/* Proof can also be entered by hand. Saving the record updates the requirement. */
+const NAMES = { hba1c: "HbA1c", rizatriptan: "Rizatriptan" };
+function FixByHand({ link }) {
+  const { req, openForm } = useApp();
+  if (link.of === "med") return <Btn small icon={Plus} onClick={() => openForm("med", { id: req.med })}>Choose the condition</Btn>;
+  const preset = link.type === "condition" ? { code: link.key } : link.type === "visit" ? {} : { name: NAMES[link.latest] || link.key || "" };
+  return <Btn small icon={Plus} onClick={() => openForm(link.type, { preset })}>{link.type === "test" ? "Enter a result" : `Add ${TYPES[link.type].one.toLowerCase()}`}</Btn>;
 }
 
 /* The requirement to work on now is open. The rest are one line until selected. */
 function Requirement({ c, next }) {
-  const { t, now, cs, flashCls, followEvidence, openDoc, setModal } = useApp();
+  const { t, req, cs, flashCls, followEvidence, setModal } = useApp();
   const [pick, setPick] = useState(null);
   const open = pick === null ? next : pick;
   const [kind, Icon] = CRIT_LOOK[c.status];
@@ -155,12 +163,9 @@ function Requirement({ c, next }) {
         <ChevronDown size={16} color={t.muted} className="shrink-0" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
       </button>
       {open && <div className="ac-fade" style={{ padding: "0 16px 16px 54px" }}>
-        {c.lab && todo
-          ? <p style={p}>The result on file is <b className="font-semibold" style={{ color: t.gap }}>{daysOld(c.lab.date, now())} days old</b> ({c.lab.value}%, {niceDay(c.lab.date)}). The insurer accepts {LAB_LIMIT} days or fewer.</p>
-          : <p style={p}>{todo && c.gap ? c.gap : c.rule}</p>}
-        {c.ev.length > 0 && !(c.lab && todo) && <div className="flex flex-wrap items-center gap-2">{c.ev.map((e) => <Chip key={e.label} kind="info" icon={e.type === "doc" ? FileText : Activity} onClick={() => followEvidence(e)} title="Show where this came from">{e.label}</Chip>)}</div>}
-        {c.lab && todo && <LabActions />}
-        {c.fax && todo && <div style={{ marginTop: 12 }}><Btn small icon={Eye} onClick={() => openDoc(c.fax, 1)}>View the fax we sent</Btn></div>}
+        <p style={p}>{(todo && c.why) || c.rule}</p>
+        {c.ev.length > 0 && <div className="flex flex-wrap items-center gap-2">{c.ev.map((e) => <Chip key={e.label} kind="info" icon={e.type === "doc" ? FileText : Activity} onClick={() => followEvidence(e)} title="Open where this came from">{e.label}</Chip>)}</div>}
+        {c.link && todo && <div className="flex flex-col items-start gap-2" style={{ marginTop: c.ev.length ? 12 : 0 }}>{c.fax && REPLIES[c.fax] && <ClinicFax c={c} />}{req.fsm === "MISSING_DOCS" && <FixByHand link={c.link} />}</div>}
         {c.id === "c4" && <>
           {cs.attestation && <p style={{ ...p, color: t.text }}>“{cs.attestation.rationale}”<br /><span style={{ color: t.text2 }}>{`${PRESCRIBER.name}, ${niceDay(isoDay(cs.attestation.at))}`}</span></p>}
           {cs.attestation ? <Btn small icon={Eye} onClick={() => setModal(true)}>View signature</Btn>
@@ -189,9 +194,9 @@ function PaFooter() {
     case "APPROVED":
       return <p className="flex items-center gap-2 font-semibold" style={{ margin: 0, fontSize: 13, color: t.ok }}><CheckCircle2 size={16} className="shrink-0" />Approved. Reference {req.ref}.</p>;
     case "DENIED":
-      return <>{line(`Denied: ${cs.denial}.`, t.bad)}<Btn full kind="primary" icon={FileText} onClick={() => move("APPEAL", "Tech", "Appeal started")}>Start appeal</Btn></>;
+      return <>{line(`Denied: ${cs.denied}.`, t.bad)}<Btn full kind="primary" icon={FileText} onClick={() => move("APPEAL", "Tech", "Appeal started")}>Start appeal</Btn></>;
     case "APPEAL":
-      return <><p className="font-semibold" style={{ margin: "0 0 4px", fontSize: 13, color: t.gap }}>Appeal started</p>{line(req.appeal)}</>;
+      return <><p className="font-semibold" style={{ margin: "0 0 4px", fontSize: 13, color: t.gap }}>Appeal started</p>{line(req.appeal)}<Btn full kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Appeal approved")}>Play the insurer: approve the appeal</Btn></>;
     default:
       return <>{line(`${gaps.length} ${gaps.length === 1 ? "requirement" : "requirements"} left before you can submit.`)}<Btn full icon={Lock} disabled>Submit to insurer</Btn></>;
   }
@@ -204,7 +209,7 @@ function Empty() {
     <div className="flex-1 flex flex-col items-center justify-center text-center" style={{ padding: 32 }}>
       <Tile kind="info" icon={ClipboardCheck} size={44} />
       <p className="font-semibold" style={{ margin: "16px 0 4px", fontSize: 15 }}>{pc ? "No prior authorizations" : "Open a patient"}</p>
-      <p style={{ margin: 0, maxWidth: 260, fontSize: 13, lineHeight: "20px", color: t.text2 }}>{pc ? `None of ${pc.name.split(" ")[0]}'s medications need approval from the insurer.` : "Their prior authorizations will show here, one for each medication that needs approval."}</p>
+      <p style={{ margin: 0, maxWidth: 260, fontSize: 13, lineHeight: "20px", color: t.text2 }}>{pc ? `None of ${pc.name.split(" ")[0]}'s medications need approval yet. Open a medication to start a request.` : "Their prior authorizations will show here, one for each medication that needs approval."}</p>
     </div>
   );
 }
@@ -212,21 +217,21 @@ function Empty() {
 /* One tab for each of the open patient's medications that needs approval. */
 function RequestTabs() {
   const { s, pc, requestId, openRequest } = useApp();
-  const mine = requestsOf(pc.id);
+  const mine = requestsOf(s.cases, pc.id);
   if (mine.length < 2) return null;
-  return <div className="shrink-0" style={{ padding: "12px 16px 0" }}><Segmented full label={`Prior authorizations for ${pc.name}`} value={requestId} onChange={openRequest} options={mine.map((r) => [r.id, r.short, STEP_LABEL[s.cases[r.id].fsm]])} /></div>;
+  return <div className="shrink-0" style={{ padding: "12px 16px 0" }}><Segmented full label={`Prior authorizations for ${pc.name}`} value={requestId} onChange={openRequest} options={mine.map((r) => [r.id, orderOf(s.records, r).short, STEP_LABEL[s.cases[r.id].fsm]])} /></div>;
 }
 
 function Request({ width }) {
-  const { t, pc, req, cs, ai, requestId, paRef, flashCls } = useApp();
+  const { t, pc, coverage, req, cs, openRecord, ai, requestId, paRef, flashCls } = useApp();
   const done = cs.criteria.filter(isDone).length;
   const next = cs.criteria.find((c) => !isDone(c));
   return <>
     <RequestTabs />
     <div ref={paRef} className="ac-scroll flex-1 flex flex-col">
       <div className="shrink-0" style={{ padding: "16px 16px 0" }}>
-        <p className="font-semibold" style={{ margin: 0, fontSize: 16, lineHeight: "22px", letterSpacing: "-.01em", color: t.text }}>{req.order.brief}</p>
-        <p style={{ margin: "2px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>For {pc.name}, {pc.plan}</p>
+        <h3><button type="button" title="Open this medication" onClick={() => openRecord(req.med)} className="inline-flex items-center gap-1 font-semibold text-left" style={{ fontSize: 16, lineHeight: "22px", letterSpacing: "-.01em", color: t.text }}>{req.order.brief}<ChevronRight size={16} className="shrink-0" aria-hidden="true" /></button></h3>
+        <p style={{ margin: "2px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>For <button type="button" onClick={() => openRecord(pc.id)} className="font-medium underline" style={{ color: t.accent }}>{pc.name}</button>, {coverage ? <button type="button" onClick={() => openRecord(coverage.id)} className="font-medium underline text-left" style={{ color: t.accent }}>{coverage.name}</button> : "no insurance on file"}</p>
       </div>
       <div className="shrink-0" style={{ padding: "20px 8px" }}><Stepper fsm={cs.fsm} compact={width < 375} /></div>
       {ai && ai.where === "pa" && ai.requestId === requestId && <div className="shrink-0" style={{ padding: "0 16px 16px" }}><AiStrip ai={ai} /></div>}

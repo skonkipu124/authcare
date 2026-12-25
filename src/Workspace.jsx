@@ -3,8 +3,11 @@ import { ClipboardCheck, Printer, Users } from "lucide-react";
 import { THEME, EASE, CSS, cssVars } from "./theme.js";
 import { Ctx } from "./context.js";
 import { BASE } from "./lib/time.js";
-import { PATIENTS } from "./data/patients.js";
-import { MAIN, REQUESTS, relevantRequest } from "./data/requests.js";
+import { MAIN } from "./data/requests.js";
+import { REPLIES } from "./data/fixtures.js";
+import { TYPES, coverageOf, orderOf, relevantRequest, requestFor, titleOf } from "./lib/records.js";
+import { patientBundle } from "./lib/fhir.js";
+import { loadDemo, saveDemo } from "./lib/storage.js";
 import { initialState, isDone, bindBlocker, reducer } from "./state/reducer.js";
 import FaxPanel from "./components/FaxPanel.jsx";
 import PaPanel from "./components/PaPanel.jsx";
@@ -20,7 +23,8 @@ const NARROW = 960;
 
 export default function Workspace({ onReset, wasReset }) {
   const t = THEME;
-  const [s, dispatch] = useReducer(reducer, undefined, initialState);
+  const [saved] = useState(loadDemo);
+  const [s, dispatch] = useReducer(reducer, saved, (x) => (x ? x.state : initialState()));
   /* Nothing is open at the start. `requestId` always belongs to the open patient. */
   const [patientId, setPatientId] = useState(null);
   const [requestId, setRequestId] = useState(null);
@@ -31,6 +35,8 @@ export default function Workspace({ onReset, wasReset }) {
   const [hostTab, setHostTab] = useState("orders");
   const [bench, setBench] = useState(null);
   const [record, setRecord] = useState(false);
+  /* Opened items and forms, the last one on top. Back closes the top one. */
+  const [pages, setPages] = useState([]);
   const [term, setTerm] = useState("");
   const [ai, setAi] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +51,7 @@ export default function Workspace({ onReset, wasReset }) {
   const queueRef = useRef(null);
   const paRef = useRef(null);
   const hostRef = useRef(null);
-  const started = useRef(Date.now());
+  const started = useRef(Date.now() - (saved ? saved.elapsed : 0));
   const timers = useRef([]);
   const toastId = useRef(0);
   const lock = useRef(false);
@@ -54,13 +60,14 @@ export default function Workspace({ onReset, wasReset }) {
 
   const now = useCallback(() => BASE + (Date.now() - started.current), []);
   const later = useCallback((fn, ms) => { timers.current.push(setTimeout(fn, ms)); }, []);
-  const toast = useCallback((text) => {
+  const toast = useCallback((text, undo) => {
     const id = ++toastId.current;
-    setToasts((l) => [...l.slice(-1), { id, text }]);
-    later(() => setToasts((l) => l.filter((x) => x.id !== id)), 2600);
+    setToasts((l) => [...l.slice(-1), { id, text, undo }]);
+    later(() => setToasts((l) => l.filter((x) => x.id !== id)), undo ? 7000 : 2600);
   }, [later]);
 
   useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = []; }, []);
+  useEffect(() => saveDemo(s, now()), [s, now]);
   useEffect(() => { if (wasReset) toast("Demo reset to its starting state"); }, [wasReset, toast]);
   useEffect(() => {
     const node = root.current;
@@ -71,9 +78,9 @@ export default function Workspace({ onReset, wasReset }) {
   }, []);
 
   const narrow = width < NARROW;
-  const pc = PATIENTS[patientId];
-  const req = REQUESTS[requestId];
+  const pc = s.records[patientId];
   const cs = s.cases[requestId];
+  const req = cs && { ...cs, order: orderOf(s.records, cs) };
   const send = (a) => dispatch({ ...a, at: now() });
 
   /* Panel budget: past 35% there is only room for one expanded sidecar. */
@@ -128,22 +135,59 @@ export default function Workspace({ onReset, wasReset }) {
   const closeDoc = () => { const id = bench.id; setBench(null); pulse(`q:${id}`); };
   const toTop = () => [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
   /* Opening a patient brings up their own prior authorizations, the most relevant one first. */
-  const openPatient = (id, request = relevantRequest(id, s.cases)) => {
+  const openPatient = (id, request = relevantRequest(s.cases, id)) => {
     setRecord(false);
+    setPages([]);
     setTerm("");
     setPatientId(id);
     setRequestId(request);
     toTop();
     if (request && !narrow) reveal("pa");
   };
-  const closePatient = () => { setPatientId(null); setRequestId(null); fold("right"); };
-  const openRequest = (id) => { setRequestId(id); toTop(); reveal("pa"); };
-  const openRecord = (tab) => { setTerm(""); setHostTab(tab); setRecord(true); };
+  const closePatient = () => { setPatientId(null); setRequestId(null); setPages([]); fold("right"); };
+  const openRequest = (id) => {
+    if (s.cases[id].patient !== patientId) openPatient(s.cases[id].patient, id);
+    setRequestId(id);
+    toTop();
+    reveal("pa");
+  };
+  const openHistory = (tab) => { setTerm(""); setPages([]); setHostTab(tab); setRecord(true); };
+  const showPage = (page) => { setTerm(""); setPages((l) => [...l, page]); if (narrow) setView("host"); };
+  /* Any record opens in the middle. A requested medication also brings up its prior authorization. */
+  const openRecord = (id) => {
+    const rec = s.records[id];
+    if (!rec || rec.removed) { toast("This item was removed"); return; }
+    if (rec.pid !== patientId) openPatient(rec.pid);
+    const mine = rec.type === "med" && requestFor(s.cases, id);
+    if (mine) { setRequestId(mine.id); if (!narrow) reveal("pa"); }
+    const top = pages[pages.length - 1];
+    if (rec.pid === patientId && top && top.id === id && !top.form) { if (narrow) setView("host"); return; }
+    showPage({ id });
+  };
+  const openForm = (type, { id, preset } = {}) => showPage({ form: type, id, preset });
+  const back = () => setPages((l) => l.slice(0, -1));
+  const undoTo = (old) => () => send({ type: "UNDO", record: old });
+  const saveRecord = (draft) => {
+    const old = draft.id && s.records[draft.id];
+    const id = draft.id || `${draft.type === "patient" ? "pt" : draft.type}-${now()}`;
+    const pid = old ? old.pid : draft.type === "patient" ? id : patientId;
+    send({ type: "SAVE", record: { ...draft, id, pid } });
+    back();
+    if (old) { toast("Changes saved", undoTo(old)); return; }
+    if (draft.type === "patient") openPatient(id, null);
+    else showPage({ id });
+    toast(`${TYPES[draft.type].one} added`, draft.type === "patient" ? undefined : () => send({ type: "REMOVE", id }));
+  };
+  const exportPatient = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(patientBundle(s.records, patientId), null, 2)], { type: "application/fhir+json" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${pc.name.toLowerCase().replace(/\W+/g, "-")}-fhir.json` });
+    a.click();
+    later(() => URL.revokeObjectURL(url), 1000);
+    toast("Patient data exported as FHIR");
+  };
   const followEvidence = (e) => {
     if (e.type === "doc") { openDoc(e.id, e.page); return; }
-    openRecord(e.tab);
-    if (narrow) setView("host");
-    pulse(`h:${e.card}`, 120);
+    openRecord(e.id);
   };
   /* The mode banner can be scrolled out of view, so bring it back and pulse it. */
   const changeMode = (m) => { setMode(m); reveal("pa"); pulse("c:mode", 380); };
@@ -153,14 +197,15 @@ export default function Workspace({ onReset, wasReset }) {
     const item = s.queue.find((q) => q.id === id);
     const block = bindBlocker(s, item, now());
     if (block) { toast(block); return; }
-    if (requestId !== MAIN) openPatient(REQUESTS[MAIN].patient, MAIN);
+    const target = item.request || MAIN;
+    if (requestId !== target) openPatient(s.cases[target].patient, target);
     reveal("pa");
     if (paRef.current) paRef.current.scrollTo({ top: 0 });
     const n = item.binds.length;
     runAi("pa", ["Reading the fax...", "Checking the insurer's requirements...", `Updated ${n} ${n === 1 ? "requirement" : "requirements"}`], 1300, () => {
       send({ type: "BIND", id });
       pulse(`c:${item.binds[0].crit}`, 350);
-    }, MAIN);
+    }, target);
   };
   const requestLab = () => runAi("pa", ["Preparing the fax...", "Fax ready to send"], 900, () => {
     send({ type: "REQUEST_LAB" });
@@ -168,11 +213,18 @@ export default function Workspace({ onReset, wasReset }) {
     later(() => send({ type: "DISPOSITION", id: "OUT-201", to: "SENDING" }), 600);
     later(() => { send({ type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }); toast("Fax delivered to the clinic (simulated)"); }, 1500);
   });
-  const simulateReply = () => runAi("queue", ["Receiving a fax...", "Reading the fax...", "Reply matched to your request"], 1100, () => {
-    send({ type: "REPLY", id: "OUT-201" });
-    pulse("q:FAX-202");
-    toast("The clinic replied: HbA1c 8.1%");
+  const simulateReply = (id) => runAi("queue", ["Receiving a fax...", "Reading the fax...", "Reply matched to your request"], 1100, () => {
+    send({ type: "REPLY", id });
+    pulse(`q:${REPLIES[id].item.id}`);
+    toast(REPLIES[id].toast);
   });
+  const sendFax = (draft) => {
+    const id = `OUT-${300 + s.queue.filter((q) => /^OUT-3/.test(q.id)).length + 1}`;
+    send({ type: "SEND_FAX", id, ...draft });
+    setBench(null);
+    pulse(`q:${id}`);
+    later(() => { send({ type: "DISPOSITION", id, to: "DELIVERED" }); toast("Fax delivered (simulated)"); }, 1500);
+  };
   const submitPa = () => {
     const id = requestId;
     runAi("pa", [mode === "p1" ? "Sending through the clearinghouse..." : "Sending to the insurer...", "Request accepted"], 1200, () => {
@@ -186,6 +238,10 @@ export default function Workspace({ onReset, wasReset }) {
   };
   const act = {
     send,
+    refill: (med) => { send({ type: "REFILL", id: med.id }); toast(`${med.name} refilled`, undoTo(med)); },
+    setStatus: (rec, status) => { send({ type: "SAVE", record: { ...rec, status } }); toast(`${titleOf(rec)}: ${status.toLowerCase()}`, undoTo(rec)); },
+    remove: (rec) => { send({ type: "REMOVE", id: rec.id }); back(); toast(`${titleOf(rec)} removed`, () => send({ type: "RESTORE", id: rec.id })); },
+    startPa: (med) => { send({ type: "START_PA", id: med.id }); setRequestId(`pa-${med.id}`); reveal("pa"); toast("Prior authorization started from the patient's record"); },
     split: (id) => { send({ type: "SPLIT", id }); setBench(null); pulse(`q:${id}-A`); },
     verify: (id) => { send({ type: "VERIFY", id }); },
     resolve: (id) => { send({ type: "RESOLVE", id }); },
@@ -198,7 +254,7 @@ export default function Workspace({ onReset, wasReset }) {
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
-    hostTab, setHostTab, bench, record, setRecord, term, setTerm, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion,
+    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion,
     sendToPa, requestLab, simulateReply, submitPa, act, setModal: openModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
 
@@ -231,7 +287,7 @@ export default function Workspace({ onReset, wasReset }) {
           </div>
         )}
         <div aria-live="polite" className="absolute left-0 right-0 flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: narrow ? 74 : 20, zIndex: 60, padding: "0 16px" }}>
-          {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 13, lineHeight: "20px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow }}>{x.text}</div>)}
+          {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 13, lineHeight: "20px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow, pointerEvents: "auto" }}>{x.text}{x.undo && <button type="button" onClick={() => { x.undo(); setToasts((l) => l.filter((y) => y.id !== x.id)); }} className="font-bold underline" style={{ marginLeft: 12, minHeight: 24, color: t.panel }}>Undo</button>}</div>)}
         </div>
         {modal && cs && <PrescriberModal />}
         {auditOpen && <AuditDrawer />}

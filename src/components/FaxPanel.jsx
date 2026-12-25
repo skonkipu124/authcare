@@ -1,13 +1,15 @@
 import { useState } from "react";
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, Mail, Maximize2, Minimize2, Play,
-  Printer, Scissors, Send, ShieldCheck, User, Voicemail,
+  Plus, Printer, RefreshCw, Scissors, Send, ShieldCheck, User, Voicemail,
 } from "lucide-react";
 import { code } from "../theme.js";
 import { useApp } from "../context.js";
 import { niceWhen } from "../lib/time.js";
-import { bindBlocker } from "../state/reducer.js";
+import { bindBlocker, refillBlocker } from "../state/reducer.js";
 import { bar, human } from "../lib/labels.js";
+import { patientNamed } from "../lib/records.js";
+import { Field } from "./RecordForm.jsx";
 import { AiStrip, Btn, IconBtn, PanelHead, SearchBox, Segmented, SideTheme, SlaTimer, Status, Tile } from "./ui.jsx";
 import DocViewer from "./DocViewer.jsx";
 import VoicePlayer from "./VoicePlayer.jsx";
@@ -92,12 +94,14 @@ function FaxGroup({ k, label, items, forceOpen }) {
   );
 }
 
-const FIELD = { patientName: "Patient", dob: "Date of birth", drugName: "Medication", ndc: "Drug code (NDC)", "4548-4 / HbA1c": "HbA1c", requestType: "They need", responseDue: "Reply by", quantity: "Quantity", requested: "We asked for", correlationId: "Reference", visitDate: "Visit date", daysRemaining: "Days of medicine left", pickup: "Pickup day", sender: "Sender", actionRequired: "Action needed", loinc: "Test code (LOINC)", value: "Result", collected: "Date taken" };
+const FIELD = { patientName: "Patient", dob: "Date of birth", drugName: "Medication", ndc: "Drug code (NDC)", "4548-4 / HbA1c": "HbA1c", requestType: "They need", responseDue: "Reply by", quantity: "Quantity", requested: "We asked for", correlationId: "Reference", visitDate: "Visit date", daysRemaining: "Days of medicine left", pickup: "Pickup day", sender: "Sender", actionRequired: "Action needed", loinc: "Test code (LOINC)", value: "Result", sig: "Directions", message: "Message", collected: "Date taken" };
 
 function Workbench({ item, page, width }) {
-  const { t, s, act, now, closeDoc, sendToPa, simulateReply, busy, resizeSide } = useApp();
+  const { t, s, act, now, closeDoc, sendToPa, simulateReply, busy, resizeSide, openRecord } = useApp();
   const [json, setJson] = useState(false);
   const wide = width >= 500;
+  const person = patientNamed(s.records, item.who);
+  const med = item.refill && s.records[item.refill];
   const unclear = item.fields.some((f) => f.v.includes("?") || !f.v.trim());
   const block = item.binds ? bindBlocker(s, item, now()) : null;
   const attached = item.status === "ATTACHED_TO_PA";
@@ -138,9 +142,10 @@ function Workbench({ item, page, width }) {
                   <span>How sure the reader is</span><span className="font-bold" style={{ color: item.conf !== null && item.conf < 0.8 ? t.gap : t.text }}>{item.conf === null ? "Sent by you" : `${Math.round(item.conf * 100)}%`}</span>
                 </div>
               </div>}
+            {person && <div style={{ marginTop: 12 }}><Btn small icon={User} onClick={() => openRecord(person.id)}>{`Open ${person.name}`}</Btn></div>}
             {item.hitl && !item.verified && <p className="flex gap-2" style={{ margin: "12px 0 0", paddingLeft: 9, fontSize: 12, lineHeight: "16px", color: t.gap, ...bar(t, "gap") }}><AlertTriangle size={14} className="shrink-0" style={{ marginTop: 4 }} />This handwriting is hard to read. Compare each “?” with the fax, correct it, then mark it verified.</p>}
             {item.corr && <ThreadStrip corr={item.corr} />}
-            {item.canReply && item.disposition === "DELIVERED" && item.status !== "RESOLVED" && <div style={{ marginTop: 12 }}><Btn small kind="demo" icon={Play} disabled={busy} onClick={simulateReply}>Play the clinic&apos;s reply</Btn></div>}
+            {item.canReply && item.disposition === "DELIVERED" && item.status !== "RESOLVED" && <div style={{ marginTop: 12 }}><Btn small kind="demo" icon={Play} disabled={busy} onClick={() => simulateReply(item.id)}>Play the clinic&apos;s reply</Btn></div>}
           </div>
         </div>
       </div>
@@ -149,6 +154,7 @@ function Workbench({ item, page, width }) {
         <div className="flex flex-wrap gap-2">
           {item.binds && <Btn kind="primary" icon={attached ? Check : Send} disabled={busy || !!block} onClick={() => sendToPa(item.id)}>{attached ? "Added to prior authorization" : "Add to prior authorization"}</Btn>}
           {item.dir === "INBOUND" && !attached && item.status !== "RESOLVED" && <Btn icon={ShieldCheck} disabled={item.verified || unclear} onClick={() => act.verify(item.id)}>{item.verified ? "Verified" : "Mark verified"}</Btn>}
+          {med && !med.removed && item.status !== "RESOLVED" && <Btn kind="primary" icon={RefreshCw} disabled={!!refillBlocker(s, med, now())} onClick={() => { act.refill(med); act.resolve(item.id); }}>{`Refill ${med.name}`}</Btn>}
           {item.splittable && <Btn icon={Scissors} onClick={() => act.split(item.id)}>Split into 2 documents</Btn>}
           {!item.binds && item.dir === "INBOUND" && !attached && <Btn icon={Check} disabled={item.status === "RESOLVED"} onClick={() => act.resolve(item.id)}>{item.status === "RESOLVED" ? "Done" : "Mark as done"}</Btn>}
         </div>
@@ -157,8 +163,26 @@ function Workbench({ item, page, width }) {
   );
 }
 
+const FAX_FIELDS = [{ k: "to", label: "To", required: true }, { k: "number", label: "Fax number", required: true }, { k: "patient", label: "About patient" }, { k: "subject", label: "Subject", required: true }, { k: "message", label: "Message", kind: "long", required: true }];
+function Compose() {
+  const { t, s, pc, setBench, sendFax } = useApp();
+  const [d, setD] = useState({ to: "Dr. Okafor's clinic", number: "(555) 014-2280", patient: pc ? pc.name : "", subject: "", message: "" });
+  const [tried, setTried] = useState(false);
+  const wrong = FAX_FIELDS.filter((f) => f.required && !d[f.k].trim()).map((f) => f.k);
+  const people = [["", "No patient"], ...Object.values(s.records).filter((r) => r.type === "patient").map((r) => [r.name, r.name])];
+  return (
+    <form noValidate aria-label="New fax" onSubmit={(e) => { e.preventDefault(); if (wrong.length) setTried(true); else sendFax(d); }} className="ac-bench absolute inset-0 flex flex-col" style={{ backgroundColor: t.panel, zIndex: 5 }}>
+      <div className="flex items-center gap-2 shrink-0" style={{ padding: "10px 12px", borderBottom: `1px solid ${t.border}` }}><IconBtn icon={ChevronLeft} label="Back to all faxes" onClick={() => setBench(null)} /><h3 className="font-semibold" style={{ fontSize: 14 }}>New fax</h3></div>
+      <div className="ac-scroll flex-1 flex flex-col gap-3" style={{ padding: 16 }}>
+        {FAX_FIELDS.map((f) => <Field key={f.k} f={f} id={`fax-${f.k}`} value={d[f.k]} error={tried && wrong.includes(f.k) && `${f.label} is needed`} options={f.k === "patient" ? people : null} onChange={(v) => setD({ ...d, [f.k]: v })} />)}
+      </div>
+      <footer className="shrink-0" style={{ padding: 12, borderTop: `1px solid ${t.border}`, backgroundColor: t.sub }}><Btn full kind="primary" type="submit" icon={Send}>Send fax (simulated)</Btn></footer>
+    </form>
+  );
+}
+
 function Faxes({ width }) {
-  const { t, s, bench, ai, queueRef } = useApp();
+  const { t, s, bench, setBench, ai, queueRef } = useApp();
   const [dir, setDir] = useState("ALL");
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
@@ -169,7 +193,7 @@ function Faxes({ width }) {
       <PanelHead icon={Printer} title="Faxes" />
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div className="shrink-0 flex flex-col gap-3" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-          <SearchBox id="fax-search" label="Search faxes" value={q} onChange={setQ} />
+          <div className="flex gap-2"><div className="flex-1 min-w-0"><SearchBox id="fax-search" label="Search faxes" value={q} onChange={setQ} /></div><Btn icon={Plus} onClick={() => setBench({ compose: true })} style={{ height: 38, padding: "0 12px", borderRadius: 8 }}>New fax</Btn></div>
           <Segmented full label="Direction" value={dir} onChange={setDir} options={[["ALL", "All"], ["INBOUND", "Received"], ["OUTBOUND", "Sent"]]} />
         </div>
         <div ref={queueRef} className="ac-scroll flex-1 flex flex-col">
@@ -180,6 +204,7 @@ function Faxes({ width }) {
             <Btn small onClick={() => { setQ(""); setDir("ALL"); }}>Show all faxes</Btn>
           </div>}
         </div>
+        {bench && bench.compose && <Compose />}
         {item && <Workbench key={item.id} item={item} page={bench.page} width={width} />}
       </div>
     </div>

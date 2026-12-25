@@ -2,7 +2,7 @@
 
 ## 1.3.0 (2026-12-25)
 
-- Closed side panels show the section name in bold capitals above one tall arrow button
+- Closed side panels show the section name in bold capitals above one tall striped area with an arrow
 - On open side panels, the whole bar is the button, with only an arrow on it
 
 ## 1.2.0 (2026-12-25)

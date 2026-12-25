@@ -32,7 +32,7 @@ export function RailBadge({ kind, n, label }) {
 }
 
 /* One button per panel, on the edge that faces the patient area. Open, it is a slim bar with an arrow.
-   Closed, it is a strip with the counts, the name and a tall arrow button. A click anywhere opens or closes the panel, a drag resizes it. The same element serves both states, so focus is never lost. */
+   Closed, it is a strip with the counts, the name and a tall striped arrow area. A click anywhere opens or closes the panel, a drag resizes it. The same element serves both states, so focus is never lost. */
 function ArrowBar({ which, name, rail }) {
   const { side, dragging, setDragging, resizeSide, expand, fold } = useApp();
   const t = SIDE[which];
@@ -75,9 +75,9 @@ function ArrowBar({ which, name, rail }) {
       style={{ [left ? "right" : "left"]: 0, width: open ? BAR : RAIL, paddingTop: open ? 0 : 16, backgroundColor: t.head, color: t.text, touchAction: "none", cursor: dragging ? "col-resize" : "pointer", outlineOffset: -3, transition: dragging ? "none" : `width 300ms ${EASE}` }}>
       {!open && <>
         <span className="flex flex-col items-center gap-3 shrink-0"><Icon size={20} color={t.accent} aria-hidden="true" />{rail}</span>
-        <span className="uppercase whitespace-nowrap shrink-0" style={{ ...stencil, writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", margin: "16px 0", fontSize: 27, lineHeight: "32px" }}>{name}</span>
+        <span className="uppercase whitespace-nowrap shrink-0" style={{ ...stencil, writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", margin: "16px 0", opacity: 0.6, fontSize: 27, lineHeight: "32px" }}>{name}</span>
       </>}
-      <span className="ac-press flex flex-1 min-h-0 items-center justify-center" style={open ? { width: "100%", color: t.accent } : { width: RAIL - 12, marginBottom: 6, borderRadius: 8, backgroundColor: t.raised, border: `1px solid ${t.strong}`, color: t.accent }}><Arrow size={open ? 26 : 34} strokeWidth={2.75} className="shrink-0" aria-hidden="true" /></span>
+      <span className="ac-press flex flex-1 min-h-0 items-center justify-center" style={open ? { width: "100%", color: t.accent } : { width: "100%", color: t.accent, backgroundImage: `repeating-linear-gradient(${left ? 135 : 45}deg, ${t.stripes[0]} 0 7px, ${t.stripes[1]} 7px 14px)` }}><Arrow size={open ? 26 : 34} strokeWidth={2.75} className="shrink-0" aria-hidden="true" /></span>
     </button>
   );
 }

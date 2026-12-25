@@ -36,8 +36,8 @@ export const THEME = {
    The patient area between them stays white. `raised` is the white used for controls on a tint. */
 const onTint = (over) => ({ ...THEME, ...over, tile: { ...THEME.tile, info: ["#FFFFFF", BRAND.blue], done: ["#FFFFFF", "#5D636B"] }, infoBg: "#FFFFFF", accentBg: "#FFFFFF" });
 export const SIDE = {
-  left: onTint({ panel: "#E3EDF4", head: "#C9DCE8", sub: "#D6E4ED", border: "#BFD2DE", strong: "#8FAABA", text2: "#46525C", muted: "#4F5C66" }),
-  right: onTint({ panel: "#E4F2ED", head: "#C6E3D9", sub: "#D6EAE3", border: "#B9D6CB", strong: "#86AC9E", text2: "#46544F", muted: "#4F5E58", ok: "#12594C", okBg: "#FFFFFF", gapWash: "#FFFFFF" }),
+  left: onTint({ panel: "#E3EDF4", head: "#C9DCE8", stripes: ["#BBD1DF", "#AEC7D7"], sub: "#D6E4ED", border: "#BFD2DE", strong: "#8FAABA", text2: "#46525C", muted: "#4F5C66" }),
+  right: onTint({ panel: "#E4F2ED", head: "#C6E3D9", stripes: ["#B5D7CB", "#A6CDBF"], sub: "#D6EAE3", border: "#B9D6CB", strong: "#86AC9E", text2: "#46544F", muted: "#4F5E58", ok: "#12594C", okBg: "#FFFFFF", gapWash: "#FFFFFF" }),
 };
 
 /* CSS variables the shared classes read. The charcoal headers set their own copy. */
@@ -66,7 +66,7 @@ html, body { margin: 0; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
 .ac-press { transition: background-color 180ms, color 180ms; }
-.ac-bar:hover .ac-press { background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
+.ac-bar:hover .ac-press { background-image: none !important; background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }
 .ac-row { position: relative; transition: background-color 180ms; }
 .ac-row:hover { background-color: var(--ac-sub); }

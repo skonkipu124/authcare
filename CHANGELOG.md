@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2
+
+- The logo is the AuthCare name, without the tick. The browser tab shows an A.
+
 ## 1.7.1
 
 - With no patient open, Prior authorization lists every request by priority, with its next step. **All requests** returns to the list.

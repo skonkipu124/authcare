@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, Clock, Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, Loader2, Search, X } from "lucide-react";
 import { mono, clock, EASE, cssVars } from "../theme.js";
 import { Ctx, useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
@@ -8,6 +8,27 @@ import { tone } from "../lib/labels.js";
 export function BarTheme({ children }) {
   const app = useApp();
   return <Ctx.Provider value={{ ...app, t: app.t.bar }}><div style={cssVars(app.t.bar)}>{children}</div></Ctx.Provider>;
+}
+
+/* The same dark header on all three panels, so each one reads as its own section. */
+export function PanelHead({ icon: Icon, title, children }) {
+  return <BarTheme><PanelHeadRow icon={Icon} title={title}>{children}</PanelHeadRow></BarTheme>;
+}
+function PanelHeadRow({ icon: Icon, title, children }) {
+  const { t } = useApp();
+  return (
+    <header className="shrink-0 flex items-center gap-2" style={{ height: 48, padding: "0 8px 0 16px", backgroundColor: t.panel, color: t.text }}>
+      <Icon size={17} aria-hidden="true" className="shrink-0" />
+      <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 15 }}>{title}</h2>
+      {children}
+    </header>
+  );
+}
+
+/* Dot plus words: a quieter status than a filled label. */
+export function Status({ kind, children }) {
+  const { t } = useApp();
+  return <span className="inline-flex items-center gap-2 font-medium" style={{ fontSize: 12, lineHeight: "18px", color: kind === "plain" ? t.text2 : tone(t, kind === "bad" ? "gap" : kind).color }}><span aria-hidden="true" className="rounded-full shrink-0" style={{ width: 7, height: 7, backgroundColor: kind === "gap" ? t.edge.bad : t.edge[kind] || t.strong }} />{children}</span>;
 }
 
 /* Icon on a solid square, colored by meaning. */
@@ -65,7 +86,7 @@ export function Segmented({ label, options, value, onChange, full }) {
       <span aria-hidden="true" className="absolute rounded-md" style={{ top: 0, bottom: 0, left: 0, width: `${100 / options.length}%`, transform: `translateX(${i * 100}%)`, transition: `transform 300ms ${EASE}`, backgroundColor: t.accentBg, border: `1px solid ${t.accent}` }} />
       {options.map(([v, a, b]) => (
         <button type="button" key={v} aria-pressed={v === value} aria-label={b ? `${a}: ${b}` : a} onClick={() => onChange(v)} className="relative rounded-md whitespace-nowrap overflow-hidden"
-          style={{ padding: "4px 12px", color: v === value ? t.accent : t.text2, transition: "color 200ms" }}>
+          style={{ padding: "7px 12px", color: v === value ? t.accent : t.text2, transition: "color 200ms" }}>
           <span className="block font-semibold truncate" style={{ fontSize: 12, lineHeight: "16px" }}>{a}</span>
           {b && <span className="block truncate" style={{ fontSize: 11, lineHeight: "16px" }}>{b}</span>}
         </button>
@@ -93,10 +114,20 @@ export function SlaTimer({ deadline }) {
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const left = Math.max(0, Math.floor((deadline - now()) / 1000));
-  const p = (n) => String(n).padStart(2, "0");
   return (
-    <span className="inline-flex items-center gap-1 rounded-md font-bold" style={{ ...clock, ...tone(t, "bad"), border: `1px solid ${t.bad}66`, fontSize: 11, lineHeight: "16px", padding: "0 8px" }}>
-      <Clock size={12} aria-hidden="true" />{left ? `${p(Math.floor(left / 3600))}:${p(Math.floor(left / 60) % 60)}:${p(left % 60)} remaining` : "SLA window passed"}
+    <span className="inline-flex items-center gap-1 rounded-md font-bold" style={{ ...clock, ...tone(t, "bad"), border: `1px solid ${t.bad}66`, fontSize: 12, lineHeight: "20px", padding: "0 8px" }}>
+      <Clock size={12} aria-hidden="true" />{left ? `${Math.floor(left / 3600)} h ${Math.floor(left / 60) % 60} min left to reply` : "Reply time has passed"}
     </span>
+  );
+}
+
+export function SearchBox({ id, label, value, onChange, onFocus }) {
+  const { t } = useApp();
+  return (
+    <div className="ac-find flex items-center gap-2 w-full min-w-0 shrink-0" style={{ borderRadius: 8, padding: "0 12px", height: 38, backgroundColor: t.panel, border: `1px solid ${t.field}` }}>
+      <Search size={15} color={t.muted} aria-hidden="true" className="shrink-0" />
+      <input id={id} aria-label={label} placeholder={label} value={value} onFocus={onFocus} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }} className="flex-1 min-w-0" style={{ fontSize: 14, border: 0, backgroundColor: "transparent", color: t.text }} />
+      {value && <button type="button" aria-label="Clear search" onClick={() => onChange("")} className="flex items-center justify-center shrink-0" style={{ width: 28, height: 28, color: t.text2 }}><X size={14} /></button>}
+    </div>
   );
 }

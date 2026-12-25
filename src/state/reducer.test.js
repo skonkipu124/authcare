@@ -3,6 +3,8 @@ import { BASE, daysOld } from "../lib/time.js";
 import { CASES, QUEUE, RATIONALES } from "../data/fixtures.js";
 import { buildFhir } from "../lib/fhir.js";
 import { guideStep } from "../lib/guide.js";
+import { PATIENTS } from "../data/patients.js";
+import { historyOf } from "../lib/history.js";
 import { bindBlocker, initialState, isDone, reducer } from "./reducer.js";
 
 const ID = "case-glp1";
@@ -58,7 +60,7 @@ describe("evidence checks", () => {
   it("rejects a future lab", () => expect(blocker(edit("collected", "2027-01-01"))).toMatch(/within the last 90 days/));
   it("holds low-confidence faxes until staff verify them", () => {
     const s = initialState();
-    expect(blocker(s, "FAX-103")).toMatch(/verify/);
+    expect(blocker(s, "FAX-103")).toMatch(/verified first/);
     expect(run(s, { type: "VERIFY", id: "FAX-103" }).queue).toEqual(s.queue);
   });
 });
@@ -89,6 +91,24 @@ describe("FHIR preview", () => {
     const { submit } = buildFhir(CASES[ID], s.cases[ID]);
     expect(submit.Observation.valueQuantity.value).toBe(8.1);
     expect(submit.QuestionnaireResponse.status).toBe("in-progress");
+  });
+});
+
+describe("patients", () => {
+  it("have ages that match their birth dates", () => {
+    Object.values(PATIENTS).forEach((p) => {
+      const [y, m, d] = p.dob.split("-").map(Number);
+      expect(p.age, p.name).toBe(2026 - y - (m > 12 || (m === 12 && d > 8) ? 1 : 0));
+    });
+  });
+  it("have a history sorted newest first, including the live request", () => {
+    const s = run(initialState(), ...LAB, ATTEST);
+    Object.values(PATIENTS).forEach((p) => {
+      const days = historyOf(p, s.cases[p.id], s.queue).map((r) => r.day);
+      expect(days.length, p.name).toBeGreaterThan(2);
+      expect(days).toEqual([...days].sort().reverse());
+    });
+    expect(historyOf(PATIENTS[ID], s.cases[ID], s.queue).some((r) => r.title === "Request for a new HbA1c test")).toBe(true);
   });
 });
 

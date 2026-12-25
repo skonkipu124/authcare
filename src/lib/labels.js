@@ -2,10 +2,12 @@
 /* 3px semantic bar on the left edge of a flat row. */
 export const bar = (t, name) => ({ borderLeft: `3px solid ${name ? t.edge[name] : "transparent"}` });
 
-/* Readable names for enum codes. The codes stay in chip tooltips, the FHIR JSON and the audit log. */
+/* Plain names for the codes used in state, the FHIR data and the activity log. */
 const LABEL = {
-  FAX_RX: "Rx order", INSURANCE_AUDIT: "Insurance audit", PA_CORRESPONDENCE: "PA correspondence", REFILL_REQUEST: "Refill request", PROMOTIONAL_SPAM: "Promotional",
-  AUTO_FILLED: "Auto-filled", MISSING_DOC: "Missing document", NEEDS_CLINICAL_ATTESTATION: "Needs attestation", ATTACHED_TO_PA: "Attached to PA", FAILED_FAX: "Failed", PENDING_PAYER: "Pending payer",
+  FAX_RX: "Prescription", INSURANCE_AUDIT: "Insurance audit", PA_CORRESPONDENCE: "Prior authorization", REFILL_REQUEST: "Refill request", PROMOTIONAL_SPAM: "Advertising",
+  AUTO_FILLED: "Done", ATTESTED: "Signed", MISSING_DOC: "Missing", NEEDS_CLINICAL_ATTESTATION: "Needs signature", ATTACHED_TO_PA: "Added to prior authorization", FAILED_FAX: "Failed",
+  WAITING_ON_CLINIC: "Waiting for the clinic", RESOLVED: "Done", IN_PROGRESS: "Being checked", CLAIMED: "Assigned to you", UNCLAIMED: "Not assigned",
+  MISSING_DOCS: "Missing information", READY_TO_SUBMIT: "Ready to submit", PENDING_PAYER: "With the insurer", APPEAL: "Appeal started",
 };
 export const human = (code) => LABEL[code] || code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 
@@ -15,5 +17,8 @@ export const tone = (t, name) => ({
 }[name]);
 
 export const STEPS = ["DRAFT", "MISSING_DOCS", "READY_TO_SUBMIT", "SUBMITTED", "PENDING_PAYER", "DECISION"];
-export const STEP_LABEL = { DRAFT: "Draft", MISSING_DOCS: "Missing docs", READY_TO_SUBMIT: "Ready to submit", SUBMITTED: "Submitted", PENDING_PAYER: "Pending payer", APPROVED: "Approved", DENIED: "Denied", APPEAL: "Appeal", DECISION: "Decision" };
+export const STEP_LABEL = { DRAFT: "Draft", MISSING_DOCS: "Missing info", READY_TO_SUBMIT: "Ready", SUBMITTED: "Sent", PENDING_PAYER: "In review", APPROVED: "Approved", DENIED: "Denied", APPEAL: "Appeal", DECISION: "Decision" };
 export const FSM_TONE = { DRAFT: "plain", MISSING_DOCS: "gap", READY_TO_SUBMIT: "accent", SUBMITTED: "info", PENDING_PAYER: "info", APPROVED: "ok", DENIED: "bad", APPEAL: "gap" };
+/* How each step reads in a patient's history. */
+export const STEP_NEWS = { DRAFT: "Prior authorization started", MISSING_DOCS: "Prior authorization needs more information", READY_TO_SUBMIT: "Prior authorization signed and ready", SUBMITTED: "Prior authorization sent", PENDING_PAYER: "Insurer is reviewing", APPROVED: "Prior authorization approved", DENIED: "Prior authorization denied", APPEAL: "Appeal started" };
+export const ROLE = { "System OCR": "AuthCare", "FHIR Adapter": "AuthCare", Tech: "Staff", Prescriber: "Prescriber" };

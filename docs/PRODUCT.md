@@ -11,12 +11,15 @@ A prior authorization often stalls on one missing document. Staff find the gap b
 
 ## What AuthCare does
 
-AuthCare adds two side panels to the system staff already use.
+AuthCare has three separate panels.
 
-- **Intake Triage** is one queue for faxes, email and voicemail. It flags urgent items and holds low-confidence extractions until a person verifies them.
-- **Prior Auth Workspace** checks the payer's criteria against the evidence, links each match to its source, and offers the next action for each gap.
+- **Faxes** holds what came in and what was sent, plus voicemail and email. It is grouped by importance: urgent, to do, waiting for a reply and done. Faxes that are hard to read wait until a person checks them.
+- **Patients** finds a patient by name, condition or record number, and shows their history, tests, medications, conditions and notes.
+- **Prior authorization** checks the payer's criteria against the evidence, links each match to its source, and offers the next action for each gap.
 
-The demo shows two integration phases with the same interface: working through an existing clearinghouse by access key, and calling a payer directly through a FHIR prior authorization API.
+The interface uses plain words, such as "insurer" and "what the insurer needs". Codes stay in the data and in this brief.
+
+The demo shows two integration phases with the same interface: working through an existing clearinghouse by access key (**Clearinghouse**), and calling a payer directly through a FHIR prior authorization API (**Direct to insurer**).
 
 ## Rules the product keeps
 
@@ -31,7 +34,7 @@ Rules 1, 2, 4, 5 and 6 are covered by the unit tests, and rule 3 by a browser te
 
 ## Demo case
 
-Maya Alvarez is a synthetic patient with type 2 diabetes, treated with metformin. Her prescriber orders Mounjaro at the 2.5 mg weekly starting dose. The plan rejects the claim because her last HbA1c is 177 days old. A second case, Marcus Chen, is already approved.
+Maya Alvarez is a synthetic patient with type 2 diabetes, treated with metformin. Her prescriber orders Mounjaro at the 2.5 mg weekly starting dose. The plan rejects the claim because her last HbA1c is 177 days old. A second case, Marcus Chen, is already approved. Five more synthetic patients have a chart and no prior authorization.
 
 | Item | Code |
 |---|---|

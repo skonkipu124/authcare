@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { Activity, ClipboardCheck, Inbox } from "lucide-react";
+import { ClipboardCheck, Printer, Users } from "lucide-react";
 import { THEME, EASE, CSS, cssVars } from "./theme.js";
 import { Ctx } from "./context.js";
 import { BASE } from "./lib/time.js";
-import { CORR_MAYA, CASES } from "./data/fixtures.js";
+import { PATIENTS } from "./data/patients.js";
 import { initialState, isDone, bindBlocker, reducer } from "./state/reducer.js";
-import IntakePanel from "./components/IntakePanel.jsx";
+import FaxPanel from "./components/FaxPanel.jsx";
 import PaPanel from "./components/PaPanel.jsx";
-import HostCanvas from "./components/HostCanvas.jsx";
+import PatientPanel from "./components/PatientPanel.jsx";
 import PrescriberModal from "./components/PrescriberModal.jsx";
 import AuditDrawer from "./components/AuditDrawer.jsx";
-import Sidecar, { RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
+import Sidecar, { GAP, RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
 import TopBar from "./components/TopBar.jsx";
 import GuideBar from "./components/GuideBar.jsx";
 
@@ -27,7 +27,7 @@ export default function Workspace({ onReset, wasReset }) {
   const [view, setView] = useState("pa");
   const [hostTab, setHostTab] = useState("orders");
   const [bench, setBench] = useState(null);
-  const [thread, setThread] = useState(null);
+  const [browse, setBrowse] = useState(false);
   const [ai, setAi] = useState(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState({ key: null, n: 0 });
@@ -67,7 +67,7 @@ export default function Workspace({ onReset, wasReset }) {
   }, []);
 
   const narrow = width < NARROW;
-  const pc = CASES[caseId];
+  const pc = PATIENTS[caseId];
   const cs = s.cases[caseId];
   const send = (a) => dispatch({ ...a, at: now() });
 
@@ -80,7 +80,7 @@ export default function Workspace({ onReset, wasReset }) {
     const next = { ...cur, [which]: mine, [other]: fold ? { open: false, pct: Math.min(cur[other].pct, 31) } : cur[other] };
     sideNow.current = next;
     setSide(next);
-    if (fold) toast("Opposite panel folded to preserve host workspace.");
+    if (fold) toast("The other side panel closed to leave room for the patient.");
   };
   const resizeSide = (which, pct) => applySide(which, { pct: clampPct(pct), open: true });
   const expand = (which) => applySide(which, { open: true });
@@ -122,12 +122,14 @@ export default function Workspace({ onReset, wasReset }) {
   };
   const closeDoc = () => { const id = bench.id; setBench(null); pulse(`q:${id}`); };
   const switchCase = (id) => {
+    setBrowse(false);
     setCaseId(id);
     setHostTab("orders");
     [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
   };
   const followEvidence = (e) => {
     if (e.type === "doc") { openDoc(e.id, e.page); return; }
+    setBrowse(false);
     setHostTab(e.tab);
     if (narrow) setView("host");
     pulse(`h:${e.card}`, 120);
@@ -144,46 +146,49 @@ export default function Workspace({ onReset, wasReset }) {
     reveal("pa");
     if (paRef.current) paRef.current.scrollTo({ top: 0 });
     const n = item.binds.length;
-    runAi("pa", ["Running OCR/IDP extraction...", "Matching formulary rules...", `Updated ${n} ${n === 1 ? "criterion" : "criteria"}`], 1300, () => {
+    runAi("pa", ["Reading the fax...", "Checking the insurer's requirements...", `Updated ${n} ${n === 1 ? "requirement" : "requirements"}`], 1300, () => {
       send({ type: "BIND", id });
       pulse(`c:${item.binds[0].crit}`, 350);
     });
   };
-  const requestLab = () => runAi("pa", ["Preparing targeted fax request...", "Request queued for the clinic"], 900, () => {
+  const requestLab = () => runAi("pa", ["Preparing the fax...", "Fax ready to send"], 900, () => {
     send({ type: "REQUEST_LAB" });
     pulse("q:OUT-201");
     later(() => send({ type: "DISPOSITION", id: "OUT-201", to: "SENDING" }), 600);
-    later(() => { send({ type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }); toast("Fax delivered to (555) 014-2280 (simulated)"); }, 1500);
+    later(() => { send({ type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }); toast("Fax delivered to the clinic (simulated)"); }, 1500);
   });
-  const simulateReply = () => runAi("queue", ["Receiving inbound fax...", "Running OCR/IDP extraction...", `Reply matched to ${CORR_MAYA}`], 1100, () => {
+  const simulateReply = () => runAi("queue", ["Receiving a fax...", "Reading the fax...", "Reply matched to your request"], 1100, () => {
     send({ type: "REPLY", id: "OUT-201" });
-    setThread(CORR_MAYA);
     pulse("q:FAX-202");
-    toast("Clinic reply received: HbA1c 8.1%");
+    toast("The clinic replied: HbA1c 8.1%");
   });
   const submitPa = () => {
     const id = caseId;
-    runAi("pa", [mode === "p1" ? "Dispatching through clearinghouse..." : "Posting Claim/$submit bundle...", "Submission accepted"], 1200, () => {
-      send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "PA submitted by access key" : "PA submitted by Claim/$submit" });
-      later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Payer acknowledged" }), 1300);
+    runAi("pa", [mode === "p1" ? "Sending through the clearinghouse..." : "Sending to the insurer...", "Request accepted"], 1200, () => {
+      send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "Submitted through the clearinghouse" : "Submitted directly to the insurer" });
+      later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Insurer received it" }), 1300);
     });
+  };
+  const openModal = (on) => {
+    if (on && !cs) { toast(`${pc.name} has no prior authorization to sign`); return; }
+    setModal(on);
   };
   const act = {
     send,
     split: (id) => { send({ type: "SPLIT", id }); setBench(null); pulse(`q:${id}-A`); },
     verify: (id) => { send({ type: "VERIFY", id }); },
     resolve: (id) => { send({ type: "RESOLVE", id }); },
-    attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); setModal(false); reveal("pa"); pulse("c:c4", 200); toast("Attestation signed (synthetic). Submit PA is unlocked."); },
+    attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); setModal(false); reveal("pa"); pulse("c:c4", 200); toast("Signed (demo). You can now submit the request."); },
   };
 
-  const open = cs.criteria.filter((c) => !isDone(c)).length;
+  const open = cs ? cs.criteria.filter((c) => !isDone(c)).length : 0;
   const fresh = s.queue.filter((q) => q.status === "NEW").length;
   const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, caseId, pc, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
-    hostTab, setHostTab, bench, thread, setThread, ai, busy, toast, flashCls, openDoc, closeDoc, switchCase, followEvidence, goCriterion,
-    sendToPa, requestLab, simulateReply, submitPa, act, setModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
+    hostTab, setHostTab, bench, browse, setBrowse, ai, busy, toast, flashCls, openDoc, closeDoc, switchCase, followEvidence, goCriterion,
+    sendToPa, requestLab, simulateReply, submitPa, act, setModal: openModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
 
   return (
@@ -194,12 +199,12 @@ export default function Workspace({ onReset, wasReset }) {
         {guide && <GuideBar width={width} />}
         {narrow ? <>
           <div className="relative flex-1 min-h-0 overflow-hidden">
-            {view === "host" && <div className="ac-fade h-full"><HostCanvas /></div>}
-            {view === "queue" && <div className="ac-fade h-full"><IntakePanel width={width} narrow /></div>}
+            {view === "host" && <div className="ac-fade h-full"><PatientPanel /></div>}
+            {view === "queue" && <div className="ac-fade h-full"><FaxPanel width={width} narrow /></div>}
             {view === "pa" && <div className="ac-fade h-full"><PaPanel width={width} narrow /></div>}
           </div>
-          <nav aria-label="Workspace views" className="grid grid-cols-3 shrink-0" style={{ backgroundColor: t.panel, borderTop: `1px solid ${t.border}` }}>
-            {[["host", "Host Canvas", Activity, 0], ["queue", "Intake Queue", Inbox, fresh], ["pa", "PA Workspace", ClipboardCheck, open]].map(([k, l, Icon, n]) => (
+          <nav aria-label="Sections" className="grid grid-cols-3 shrink-0" style={{ backgroundColor: t.panel, borderTop: `1px solid ${t.border}` }}>
+            {[["queue", "Faxes", Printer, fresh], ["host", "Patients", Users, 0], ["pa", "Prior auth", ClipboardCheck, open]].map(([k, l, Icon, n]) => (
               <button type="button" key={k} aria-current={view === k ? "page" : undefined} onClick={() => setView(k)} className="flex flex-col items-center font-semibold" style={{ padding: "8px 4px", fontSize: 12, gap: 3, color: view === k ? t.accent : t.text2, borderTop: `2px solid ${view === k ? t.accent : "transparent"}`, outlineOffset: -3 }}>
                 <Icon size={17} /><span>{l}{n ? ` (${n})` : ""}</span>
               </button>
@@ -207,17 +212,17 @@ export default function Workspace({ onReset, wasReset }) {
           </nav>
         </> : (
           <div className="relative flex-1 min-h-0 overflow-hidden">
-            <div className="absolute inset-0" style={{ paddingLeft: w("left"), paddingRight: w("right"), transition: dragging ? "none" : `padding 300ms ${EASE}` }}><HostCanvas /></div>
+            <div className="absolute inset-0" style={{ padding: `${GAP}px calc(${w("right")} + ${GAP}px) ${GAP}px calc(${w("left")} + ${GAP}px)`, transition: dragging ? "none" : `padding 300ms ${EASE}` }}><div className="h-full overflow-hidden" style={{ borderRadius: 12, boxShadow: t.card }}><PatientPanel /></div></div>
             <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
-              <Sidecar which="left" shellW={width} railLabel="Intake Triage" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <IntakePanel width={inner} />}</Sidecar>
-              <Sidecar which="right" shellW={width} railLabel="Prior Auth Workspace" rail={<><Ring done={4 - open} total={4} />{open > 0 && <RailBadge kind="gap" n={open} label={`${open} open gaps`} />}</>}>{(inner) => <PaPanel width={inner} />}</Sidecar>
+              <Sidecar which="left" shellW={width} railLabel="Faxes" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <FaxPanel width={inner} />}</Sidecar>
+              <Sidecar which="right" shellW={width} railLabel="Prior authorization" rail={cs && <Ring done={4 - open} total={4} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>
             </div>
           </div>
         )}
         <div aria-live="polite" className="absolute left-0 right-0 flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: narrow ? 74 : 20, zIndex: 60, padding: "0 16px" }}>
           {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 13, lineHeight: "20px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow }}>{x.text}</div>)}
         </div>
-        {modal && <PrescriberModal />}
+        {modal && cs && <PrescriberModal />}
         {auditOpen && <AuditDrawer />}
       </div>
     </Ctx.Provider>

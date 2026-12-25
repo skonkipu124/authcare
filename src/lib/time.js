@@ -9,3 +9,17 @@ export const daysOld = (day, now) => {
   const t = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
   return Number.isNaN(t) ? null : Math.floor((Date.parse(`${isoDay(now)}T00:00:00Z`) - t) / DAY);
 };
+
+/* Dates people read. Stored and exchanged values stay ISO. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const niceDay = (day) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  return m ? `${MONTHS[m[2] - 1]} ${Number(m[3])}, ${m[1]}` : day;
+};
+export const clockTime = (ms) => {
+  const [h, m] = hhmm(ms).split(":");
+  return `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}`;
+};
+/* Time for today, month and day for anything older. */
+export const niceWhen = (ms, now) => (isoDay(ms) === isoDay(now) ? clockTime(ms) : niceDay(isoDay(ms)).split(",")[0]);
+export const monthOf = (day) => `${MONTHS[day.slice(5, 7) - 1]} ${day.slice(0, 4)}`;

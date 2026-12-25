@@ -1,10 +1,10 @@
 # AuthCare
 
-AuthCare is an interactive demo of a prior authorization workspace that sits on top of a pharmacy or health record system. It gathers the evidence a payer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
+AuthCare is an interactive demo of a prior authorization workspace for clinics and pharmacies. Faxes are on the left, patients in the middle and prior authorization on the right. AuthCare gathers what an insurer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
 
 **All data is synthetic.** There are no real patients, no backend and no network calls. AuthCare is not a medical device and must not be used for care.
 
-![AuthCare with the intake queue on the left, the mock chart in the center and the prior authorization workspace on the right](docs/screenshot.png)
+![AuthCare with faxes on the left, the patient record in the middle and prior authorization on the right](docs/screenshot.png)
 
 ## Try it
 
@@ -12,14 +12,14 @@ AuthCare is an interactive demo of a prior authorization workspace that sits on 
 
 A guide bar at the top of the app leads through the story in six steps:
 
-1. Request an updated HbA1c lab from the clinic.
-2. Simulate the clinic's reply.
-3. Attach the lab to the prior authorization.
-4. Sign the attestation as the prescriber.
+1. Fax the clinic for a new HbA1c test.
+2. Play the clinic's reply.
+3. Add the result to the request.
+4. Choose a reason and sign as the prescriber.
 5. Submit the request.
-6. Play the payer, and approve or deny it.
+6. Play the insurer, and approve or deny it.
 
-Afterwards, switch to Phase 2 to see the FHIR payloads, open the audit log, or verify the smudged fax in the intake queue. **Reset Demo** starts over.
+Afterwards, look through the other patients, check the handwritten fax, open the activity log, or choose **Direct to insurer** to see the FHIR data. **Reset demo** starts over.
 
 ## Run it locally
 

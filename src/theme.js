@@ -3,14 +3,14 @@
      Deep blue #154665  main buttons, links, progress
      Green #23967F      done
      Orange #F5853F     urgent when solid, needs work when pale
-     Cream #F3F0E3      intake, the guide, the access key and the patient avatar
+     Cream #F3F0E3      page background between the panels, and avatars
    Orange and green are too light for small white text (2.5:1 and 3.7:1), so orange carries charcoal text,
    green fills icons, and small status text uses a dark shade of the same hue.
    Status is always repeated in words or an icon. */
 const BRAND = { blue: "#154665", green: "#23967F", orange: "#F5853F", cream: "#F3F0E3", charcoal: "#282A2E" };
 const FILL = {
   edge: { ok: BRAND.green, gap: "#FBCBA8", bad: BRAND.orange, info: BRAND.blue },
-  tile: { ok: [BRAND.green, "#FFFFFF"], gap: ["#FDDDC6", "#7A3608"], bad: [BRAND.orange, "#1C1E21"], info: ["#DCE7EE", BRAND.blue] },
+  tile: { ok: [BRAND.green, "#FFFFFF"], gap: ["#FDDDC6", "#7A3608"], bad: [BRAND.orange, "#1C1E21"], info: ["#DCE7EE", BRAND.blue], done: ["#EFF1F2", "#5D636B"] },
   badFill: BRAND.orange, badInk: "#1C1E21",
 };
 /* `bar` holds the tokens for the charcoal headers. */
@@ -23,14 +23,14 @@ const BAR = {
 };
 export const THEME = {
   ...FILL,
-  canvas: "#FAF9F4", panel: "#FFFFFF", sub: "#F8F7F1", border: "#E0DDCF", strong: "#B5B3A6", field: "#7D7E78",
+  canvas: BRAND.cream, panel: "#FFFFFF", sub: "#F8F7F1", border: "#E0DDCF", strong: "#B5B3A6", field: "#7D7E78",
   text: BRAND.charcoal, text2: "#54585F", muted: "#62666D",
-  accent: BRAND.blue, accentHover: "#0E344C", accentInk: "#FFFFFF", accentBg: "#E6EFF4", guide: BRAND.cream,
+  accent: BRAND.blue, accentHover: "#0E344C", accentInk: "#FFFFFF", accentBg: "#E6EFF4",
   ok: "#17695A", okBg: "#DFF2ED", gap: "#8F3F0A", gapBg: "#FEE9DA", gapWash: "#FFF7F1",
   bad: "#A33B0B", info: BRAND.blue, infoBg: "#E6EFF4", infoWash: "#F8F6EC",
   warm: BRAND.cream, warmInk: BRAND.blue,
   desk: "#E4E1D3", paper: "#FFFEFB", ink: "#282A2E", inkSoft: "#5A5E65", paperLine: "#D5D3CC", mark: BRAND.green, markBg: "rgba(35,150,127,0.12)", liveBg: BRAND.cream,
-  scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", bar: BAR,
+  scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", card: "0 1px 2px rgba(40,42,46,0.06), 0 6px 20px rgba(40,42,46,0.07)", bar: BAR,
 };
 /* CSS variables the shared classes read. The charcoal headers set their own copy. */
 export const cssVars = (t) => ({ "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted });
@@ -63,6 +63,8 @@ html, body { margin: 0; }
 .ac-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ac-strong) transparent; }
 .ac-tabs { overflow-x: auto; scrollbar-width: none; }
 .ac-tabs::-webkit-scrollbar { display: none; }
+.ac-find:focus-within { outline: 2px solid var(--ac-accent); outline-offset: 1px; }
+.ac-root .ac-find input:focus-visible { outline: none; }
 .ac-handle:hover .ac-grip, .ac-handle:focus-visible .ac-grip { background-color: var(--ac-accent) !important; color: var(--ac-ink) !important; }
 @keyframes acShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes acSpin { to { transform: rotate(360deg); } }

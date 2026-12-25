@@ -1,6 +1,6 @@
 # Architecture
 
-AuthCare is a static single-page app. State lives in memory, and a reload or **Reset Demo** returns it to the start.
+AuthCare is a static single-page app. State lives in memory, and a reload or **Reset demo** returns it to the start.
 
 ```
 src/
@@ -10,9 +10,11 @@ src/
   context.js           Shares workspace state with components
   components/          One file per panel or surface, plus shared controls in ui.jsx
   data/fixtures.js     All synthetic patients, documents and codes
+  data/patients.js     Patients with a chart only, and the full patient list
   state/reducer.js     Workflow states, evidence checks and the audit log
   lib/fhir.js          Builds the FHIR preview from the current case
   lib/guide.js         Works out the current guide step from the current case
+  lib/history.js       Builds a patient's history from the chart, faxes and request
   lib/labels.js        Readable names and tones for status codes
   lib/time.js          Demo clock and date helpers
 e2e/                   Browser tests
@@ -35,8 +37,8 @@ The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A 
 
 ## Layout
 
-At 960 px and wider, both panels sit over the chart and can be resized from 26% to 38%. Opening one past 35% folds the other. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
+At 960 px and wider, three separate cards sit side by side: faxes, patients and prior authorization. The side cards can be resized from 26% to 38%. Opening one past 35% folds the other. `caseId` is the selected patient; patients without a request have no entry in `state.cases`, so check `cs` before using it. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
 
 ## Styling
 
-Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: charcoal for headers and text, deep blue for main actions, cream for intake and the guide, green for done and orange for urgent (pale orange for needs work). Status text uses a dark shade of the same hue. Always pair a status color with words or an icon. The charcoal headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.
+Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: charcoal for headers and text, deep blue for main actions, cream for the page between the panels, green for done and orange for urgent (pale orange for needs work). Status text uses a dark shade of the same hue. Always pair a status color with words or an icon. The charcoal headers use the `bar` tokens through `BarTheme`, and all three panels use `PanelHead`. Keep text contrast at 4.5:1 or higher.

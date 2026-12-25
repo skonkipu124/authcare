@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 (2026-12-25)
+
+- Three separate panels with matching headers: Faxes, Patients and Prior authorization
+- Faxes are grouped by importance, replacing the intake queue and its filter buttons
+- Patient search, a patient list, five more synthetic patients and a history for each one
+- Plain wording throughout, such as "What the insurer needs" in place of "Formulary criteria"
+- Requirements that are done collapse to one line
+- The integration phases are now a "How it is sent" choice in the prior authorization panel
+
 ## 1.1.0 (2026-12-25)
 
 Color and type. The layout, workflow and data are unchanged.

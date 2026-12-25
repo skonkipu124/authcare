@@ -4,7 +4,7 @@ import { mono, clock, EASE, cssVars } from "../theme.js";
 import { Ctx, useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
 
-/* Deep blue header. Everything inside reads the header tokens, so shared controls keep their contrast. */
+/* Charcoal header. Everything inside reads the header tokens, so shared controls keep their contrast. */
 export function BarTheme({ children }) {
   const app = useApp();
   return <Ctx.Provider value={{ ...app, t: app.t.bar }}><div style={cssVars(app.t.bar)}>{children}</div></Ctx.Provider>;

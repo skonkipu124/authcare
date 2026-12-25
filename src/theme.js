@@ -1,9 +1,9 @@
 /* Theme tokens. Light only, built on five brand colors:
-     Deep blue #154665  headers, main buttons, links, progress
+     Charcoal #282A2E   headers and text
+     Deep blue #154665  main buttons, links, progress
      Green #23967F      done
      Orange #F5853F     urgent when solid, needs work when pale
      Cream #F3F0E3      intake, the guide, the access key and the patient avatar
-     Charcoal #282A2E   text
    Orange and green are too light for small white text (2.5:1 and 3.7:1), so orange carries charcoal text,
    green fills icons, and small status text uses a dark shade of the same hue.
    Status is always repeated in words or an icon. */
@@ -13,13 +13,13 @@ const FILL = {
   tile: { ok: [BRAND.green, "#FFFFFF"], gap: ["#FDDDC6", "#7A3608"], bad: [BRAND.orange, "#1C1E21"], info: ["#DCE7EE", BRAND.blue] },
   badFill: BRAND.orange, badInk: "#1C1E21",
 };
-/* `bar` holds the tokens for the deep blue headers. */
+/* `bar` holds the tokens for the charcoal headers. */
 const BAR = {
   ...FILL,
-  panel: BRAND.blue, sub: "#1F5475", border: "#4A7896", strong: "#7A9DB4", field: "#A0BACA",
-  text: "#FFFFFF", text2: "#DBE7EE", muted: "#C6D7E1", accent: "#FFFFFF", accentHover: BRAND.cream, accentInk: BRAND.blue, accentBg: "#35698A",
-  ok: "#125A4B", okBg: "#DDF1EC", gap: "#7A3608", gapBg: "#FDDDC6", bad: "#1C1E21", badBg: BRAND.orange, info: BRAND.blue, infoBg: BRAND.cream,
-  shadow: "0 8px 24px rgba(12,38,55,0.35)",
+  panel: BRAND.charcoal, sub: "#36393E", border: "#565A61", strong: "#858A92", field: "#A6ABB2",
+  text: "#FFFFFF", text2: "#DEE0E3", muted: "#C9CCD1", accent: "#FFFFFF", accentHover: BRAND.cream, accentInk: BRAND.charcoal, accentBg: "#555A62",
+  ok: "#125A4B", okBg: "#DDF1EC", gap: "#7A3608", gapBg: "#FDDDC6", bad: "#1C1E21", badBg: BRAND.orange, info: BRAND.charcoal, infoBg: BRAND.cream,
+  shadow: "0 8px 24px rgba(20,21,23,0.35)",
 };
 export const THEME = {
   ...FILL,
@@ -32,7 +32,7 @@ export const THEME = {
   desk: "#E4E1D3", paper: "#FFFEFB", ink: "#282A2E", inkSoft: "#5A5E65", paperLine: "#D5D3CC", mark: BRAND.green, markBg: "rgba(35,150,127,0.12)", liveBg: BRAND.cream,
   scrim: "rgba(21,38,50,0.5)", shadow: "0 8px 24px rgba(21,70,101,0.16)", bar: BAR,
 };
-/* CSS variables the shared classes read. The blue headers set their own copy. */
+/* CSS variables the shared classes read. The charcoal headers set their own copy. */
 export const cssVars = (t) => ({ "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted });
 export const SANS = '"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';

@@ -4,7 +4,7 @@
 
 Color and type. The layout, workflow and data are unchanged.
 
-- Five-color palette: deep blue for headers and main actions, cream for intake, green for done, orange for urgent, pale orange for needs work, charcoal for text
+- Five-color palette: charcoal for headers and text, deep blue for main actions, cream for intake, green for done, orange for urgent, pale orange for needs work
 - Status is always repeated in words or an icon
 - The criterion to work on next has a pale orange background
 - Dark mode is removed

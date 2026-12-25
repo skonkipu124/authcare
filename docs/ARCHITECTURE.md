@@ -39,4 +39,4 @@ At 960 px and wider, both panels sit over the chart and can be resized from 26% 
 
 ## Styling
 
-Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: deep blue for headers and main actions, cream for intake and the guide, green for done, orange for urgent (pale orange for needs work) and charcoal for text. Status text uses a dark shade of the same hue. Always pair a status color with words or an icon. The blue headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.
+Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: charcoal for headers and text, deep blue for main actions, cream for intake and the guide, green for done and orange for urgent (pale orange for needs work). Status text uses a dark shade of the same hue. Always pair a status color with words or an icon. The charcoal headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.

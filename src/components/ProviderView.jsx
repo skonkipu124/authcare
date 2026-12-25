@@ -5,6 +5,8 @@ import { PROVIDERS } from "../data/fixtures.js";
 import { enclosures, providerOf, signatures } from "../lib/appeal.js";
 import { coverageOf, orderOf } from "../lib/records.js";
 import { ageOn, isoDay, niceDay, niceWhen } from "../lib/time.js";
+import { plannedFor } from "../lib/worklist.js";
+import Proof from "./Proof.jsx";
 import { Btn } from "./ui.jsx";
 
 /* What the provider sees: the requests waiting for their signature, and nothing else. They sign, or send it back with a reason.
@@ -14,6 +16,7 @@ function Sheet({ task }) {
   const { cs, kind } = task;
   const p = s.records[cs.patient];
   const order = orderOf(s.records, cs);
+  const event = plannedFor(s, cs, now());
   const plan = coverageOf(s.records, cs.patient);
   const [why, setWhy] = useState("");
   const [note, setNote] = useState("");
@@ -31,15 +34,15 @@ function Sheet({ task }) {
       <header>
         <h2 ref={top} tabIndex={-1} className="font-bold" style={{ fontSize: 20, lineHeight: "26px", letterSpacing: "-.015em", outline: "none" }}>{appeal ? "Appeal letter" : "Prior authorization"}: {order.brief}</h2>
         <p style={{ margin: "2px 0 0", fontSize: 14, lineHeight: "20px", color: t.text2 }}>{p.name}, {ageOn(p.dob, now())} {p.sex[0]}, DOB {niceDay(p.dob)}, {p.mrn}{plan && `, ${plan.name}`}</p>
-        <p style={{ margin: "2px 0 0", fontSize: 14, lineHeight: "20px", color: t.text2 }}>{order.sig}. Prepared by {cs.owner}.</p>
+        <p style={{ margin: "2px 0 0", fontSize: 14, lineHeight: "20px", color: t.text2 }}>{order.sig}. Prepared by {cs.owner}.{event && <b className="font-semibold" style={{ color: t.text }}> {event.event} planned for {niceDay(event.day)}.</b>}</p>
       </header>
       {appeal ? <>
         <section aria-label="Denial"><h3 className="font-semibold" style={h3}>Why it was denied</h3><p style={{ margin: 0, fontSize: 14, lineHeight: "20px" }}>{cs.criteria.find((c) => c.id === cs.rejected).title}: {cs.denied}.</p></section>
         <section aria-label="Letter"><h3 className="font-semibold" style={h3}>Letter</h3><p style={{ ...box, margin: 0, padding: 16, fontSize: 14, lineHeight: "20px", whiteSpace: "pre-wrap", backgroundColor: t.paper }}>{appeal.letter}</p></section>
-        <section aria-label="Enclosed records"><h3 className="font-semibold" style={h3}>Enclosed records</h3><ul style={{ ...box, margin: 0, padding: 0, listStyle: "none" }}>{enclosures(s.records, cs).filter((r) => appeal.enc.includes(r.id)).map((r, i) => <li key={r.id} style={line(i)}><b className="font-medium">{r.title}</b><span className="block" style={{ fontSize: 13, color: t.text2 }}>{r.detail}</span></li>)}</ul></section>
+        <section aria-label="Enclosed records"><h3 className="font-semibold" style={h3}>Enclosed records</h3><ul style={{ ...box, margin: 0, padding: 0, listStyle: "none" }}>{enclosures(s.records, cs).filter((r) => appeal.enc.includes(r.id)).map((r, i) => <li key={r.id} style={line(i)}><b className="font-medium">{r.title}</b><span className="block" style={{ fontSize: 13, color: t.text2 }}>{r.detail}</span><Proof list={[{ type: "rec", id: r.id, label: r.title }]} /></li>)}</ul></section>
       </> : <>
         <section aria-label="Evidence"><h3 className="font-semibold" style={h3}>Payer criteria and evidence</h3><ul style={{ ...box, margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.slice(0, 3).map((c, i) => (
-          <li key={c.id} style={line(i)}><b className="font-medium">{c.title}</b><span className="block" style={{ color: t.text }}>{c.fact || (c.ev[0] || {}).label}</span><span className="block" style={{ fontSize: 13, color: t.text2 }}>Payer rule: {c.rule}. Source: {c.ev.map((e) => e.label).join("; ")}</span></li>
+          <li key={c.id} style={line(i)}><b className="font-medium">{c.title}</b><span className="block" style={{ color: t.text }}>{c.fact || (c.ev[0] || {}).label}</span><span className="block" style={{ fontSize: 13, color: t.text2 }}>Payer rule: {c.rule}</span><Proof list={c.ev} /></li>
         ))}</ul></section>
         <fieldset style={{ margin: 0, padding: 0, border: 0 }}>
           <legend className="font-semibold" style={{ ...h3, padding: 0 }}>{cs.question}</legend>

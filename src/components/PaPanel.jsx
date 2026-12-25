@@ -8,12 +8,13 @@ import { useApp } from "../context.js";
 import { clockTime, isoDay, niceDay, niceWhen } from "../lib/time.js";
 import { ME, REPLIES } from "../data/fixtures.js";
 import { TYPES, orderOf, requestsOf } from "../lib/records.js";
-import { authOf, followUps, infoRequest, renewalDue, LEVELS, requestStatus, worklist } from "../lib/worklist.js";
+import { authOf, followUps, infoRequest, needsReminder, plannedFor, renewalDue, LEVELS, ownedBy, requestStatus, worklist } from "../lib/worklist.js";
 import { isRejected, providerOf } from "../lib/appeal.js";
 import { isDone, fieldOf, metCount } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
 import { human, STEPS, STEP_LABEL } from "../lib/labels.js";
 import Appeal, { Denial } from "./Appeal.jsx";
+import OwnerFilter from "./OwnerFilter.jsx";
 import FollowUp from "./FollowUp.jsx";
 import { AiStrip, Btn, Chip, LevelBar, PanelHead, Segmented, SideTheme, Status, Tile } from "./ui.jsx";
 
@@ -123,17 +124,17 @@ const CRIT_LOOK = {
 
 /* Asking an outside office for proof. The fax itself is sent, answered and attached in Faxes. */
 function ProofFax({ c }) {
-  const { t, s, requestLab, sendToPa, goToFax, compareFax, busy } = useApp();
+  const { t, s, requestLab, sendToPa, goToFax, compareFax, busy, comparing } = useApp();
   const out = s.queue.find((q) => q.id === c.fax);
   const reply = s.queue.find((q) => q.id === REPLIES[c.fax].item.id);
   if (reply) {
     return (
       <div className="flex flex-col gap-2">
-        <p style={{ margin: 0, fontSize: 14, lineHeight: "20px", color: t.text2 }}>Reply received: {fieldOf(reply, "value") ? `${fieldOf(reply, "value")}, collected ${niceDay(fieldOf(reply, "collected"))}` : fieldOf(reply, "drugName")}.</p>
-        <div className="flex flex-wrap gap-2">
+        <p style={{ margin: 0, fontSize: 14, lineHeight: "20px", color: t.text2 }}>Reply received: {fieldOf(reply, "value") ? `${fieldOf(reply, "value")}, collected ${niceDay(fieldOf(reply, "collected"))}` : fieldOf(reply, "drugName")}.{comparing && " Check it against the fax, then attach it there."}</p>
+        {!comparing && <div className="flex flex-wrap gap-2">
           <Btn kind="primary" icon={Paperclip} disabled={busy} onClick={() => sendToPa(reply.id)}>Attach reply</Btn>
           <Btn onClick={() => compareFax(reply)}>Compare in Faxes</Btn>
-        </div>
+        </div>}
       </div>
     );
   }
@@ -158,7 +159,7 @@ function FixByHand({ link }) {
 
 /* The requirement to work on now is open. The rest are one line until selected. */
 function Requirement({ c, next }) {
-  const { t, now, req, cs, requestId, attached, flashCls, followEvidence, act, setView } = useApp();
+  const { t, now, req, cs, requestId, attached, flashCls, followEvidence, act, setView, comparing } = useApp();
   const [pick, setPick] = useState(null);
   const fresh = !!attached && attached.request === requestId && attached.criteria.includes(c.id);
   const open = pick === null ? next || fresh : pick;
@@ -173,13 +174,13 @@ function Requirement({ c, next }) {
       <button type="button" aria-expanded={open} onClick={() => setPick(!open)} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "8px 16px", outlineOffset: -2 }}>
         <Tile kind={todo && !next ? "done" : kind} icon={Icon} size={20} />
         <span className="flex-1 min-w-0 font-medium" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{c.title}</span>
-        <span className="shrink-0" style={{ fontSize: 13, color: no ? t.bad : todo ? t.gap : t.ok }}>{human(status)}</span>
+        <span className="shrink-0" style={{ fontSize: 13, color: no ? t.bad : todo ? t.gap : t.ok }}>{no && c.added ? "New from payer" : human(status)}</span>
         <ChevronDown size={16} color={t.muted} className="shrink-0" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
       </button>
       {open && <div className="ac-fade" style={{ padding: "0 16px 12px 48px" }}>
-        <p style={p}>{no ? <>Payer: {cs.denied}.<br />Criterion: {c.rule}.<br />{c.ev.length > 0 && "Sent with the request:"}</> : (todo && c.why) || c.rule}</p>
+        <p style={p}>{no ? <>Payer: {cs.denied}.<br />{c.added ? "Added with the denial" : "Criterion"}: {c.rule}.<br />{c.ev.length > 0 && (c.added ? "On file now:" : "Sent with the request:")}</> : (todo && c.why) || c.rule}</p>
         {c.ev.length > 0 && <div className="flex flex-wrap items-center gap-2">{c.ev.map((e) => <Chip key={e.label} kind="info" icon={e.type === "doc" ? FileText : Activity} onClick={() => followEvidence(e)} title="Open where this came from">{e.label}</Chip>)}</div>}
-        {c.link && todo && <div className="flex flex-col items-start gap-2" style={{ marginTop: c.ev.length ? 12 : 0 }}>{c.fax && REPLIES[c.fax] && <ProofFax c={c} />}{req.fsm === "MISSING_DOCS" && <FixByHand link={c.link} />}</div>}
+        {c.link && todo && <div className="flex flex-col items-start gap-2" style={{ marginTop: c.ev.length ? 12 : 0 }}>{c.fax && REPLIES[c.fax] && <ProofFax c={c} />}{req.fsm === "MISSING_DOCS" && !comparing && <FixByHand link={c.link} />}</div>}
         {c.id === "c4" && <>
           {cs.attestation && <p style={{ ...p, color: t.text }}>“{cs.attestation.rationale}”<br /><span style={{ color: t.text2 }}>{`${who.name}, ${niceDay(isoDay(cs.attestation.at))}`}</span></p>}
           {cs.returned && <p style={{ ...p, color: t.gap }}>Returned by {who.short}: {cs.returned.reason}</p>}
@@ -246,7 +247,7 @@ function PaFooter() {
         <Btn kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Denial overturned on appeal")}>Overturned</Btn>
         <Btn kind="danger" icon={X} onClick={() => move("DENIED", "FHIR Adapter", "Denial upheld on appeal")}>Upheld</Btn></div></>;
     default:
-      if (gaps.length === 1 && gaps[0].id === "c4") return cs.toSign ? line(`Waiting for ${who} to sign. You can submit after that.`) : <>{line("The other 3 criteria are met.", t.ok)}<Btn full kind="primary" icon={Send} onClick={() => act.sendToSign(requestId)}>Send to {who} to sign</Btn></>;
+      if (gaps.length === 1 && gaps[0].id === "c4") return cs.toSign ? <>{line(`Waiting for ${who} to sign. You can submit after that.`)}{needsReminder(s, cs, now()) ? <Btn full kind="primary" icon={Send} onClick={() => act.remind(requestId)}>Remind {who}</Btn> : cs.reminded && <Status kind="plain">Reminder sent {niceDay(isoDay(cs.reminded))}</Status>}</> : <>{line("The other 3 criteria are met.", t.ok)}<Btn full kind="primary" icon={Send} onClick={() => act.sendToSign(requestId)}>Send to {who} to sign</Btn></>;
       return <>{line(`${gaps.length} ${gaps.length === 1 ? "criterion" : "criteria"} not met. Cannot submit yet.`)}<Btn full icon={Lock} disabled>Submit to payer</Btn></>;
   }
 }
@@ -267,23 +268,25 @@ function Approval() {
 
 /* With no patient open, every patient's requests in order of priority. A row opens the patient on that request. */
 function Worklist() {
-  const { t, s, now, openRequest } = useApp();
+  const { t, s, now, openRequest, owner } = useApp();
   const at = now();
-  const all = worklist(s, at);
+  const all = worklist(ownedBy(s, owner), at);
   return (
     <div className="ac-scroll ac-fade flex-1">
+      {!all.length && <p style={{ margin: 0, padding: 16, fontSize: 14, color: t.text2 }}>No requests for this owner.</p>}
       {LEVELS.map(([k, label, kind]) => {
         const rows = all.filter((w) => w.level === k);
         return rows.length > 0 && (
           <section key={k} aria-label={label} style={{ borderBottom: `1px solid ${t.border}` }}>
             <h3 className="font-semibold" style={{ padding: "12px 16px 6px", fontSize: 14, color: t.text }}>{label} <span className="font-medium" style={{ fontSize: 14, color: t.text2 }}>{rows.length}</span></h3>
-            <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>{rows.map(({ cs, text, how }) => (
+            <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>{rows.map(({ cs, text, how, level }) => (
               <li key={cs.id} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: k !== "wait" && k !== "done" ? t.raised : undefined }}>
                 <button type="button" onClick={() => openRequest(cs.id)} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "8px 16px 8px 20px", outlineOffset: -2, fontSize: 14, lineHeight: "20px" }}>
                   <LevelBar kind={kind} />
                   <span className="flex-1 min-w-0">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="font-semibold" style={{ fontSize: 14, color: t.text }}>{s.records[cs.patient].name}</span><Status kind={kind}>{requestStatus(s, cs, at)[1]}</Status></span>
                     <span className="block" style={{ color: t.text2 }}>{orderOf(s.records, cs).brief}{cs.priority === "expedited" && ", expedited"}, {cs.owner === ME ? "yours" : cs.owner}</span>
+                    {level !== "done" && plannedFor(s, cs, at) && <span className="block font-medium" style={{ color: t.text }}>{plannedFor(s, cs, at).text}</span>}
                     <span className="block font-semibold" style={{ marginTop: 2, color: t.text }}>{text}</span>
                     <span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{how}</span>
                   </span>
@@ -337,7 +340,7 @@ function Request({ width }) {
       <section className="shrink-0" aria-label="Payer criteria" style={{ borderBottom: `1px solid ${t.border}` }}>
         <div className="flex items-baseline justify-between" style={{ padding: "2px 16px 8px" }}>
           <h3 className="font-semibold" style={{ fontSize: 14, color: t.text }}>Payer criteria</h3>
-          <span style={{ fontSize: 13, color: t.text2 }}>{done} of 4 {cs.fsm === "DENIED" || cs.fsm === "APPEAL" ? "accepted" : "met"}</span>
+          <span style={{ fontSize: 13, color: t.text2 }}>{done} of {cs.criteria.length} {cs.fsm === "DENIED" || cs.fsm === "APPEAL" ? "accepted" : "met"}</span>
         </div>
         <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.map((c) => <Requirement key={`${requestId}-${c.id}-${c.status}-${c === next}-${cs.fsm}`} c={c} next={c === next} />)}</ol>
       </section>
@@ -353,7 +356,7 @@ function PriorAuth({ width }) {
   const { t, cs, pc, closePatient } = useApp();
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead icon={ClipboardCheck} title="Prior authorization">{pc && <Btn small aria-label="All requests" onClick={closePatient}>{width < 330 ? "All" : "All requests"}</Btn>}</PanelHead>
+      <PanelHead icon={ClipboardCheck} title="Prior authorization">{pc && <Btn small aria-label="All requests" onClick={closePatient}>{width < 330 ? "All" : "All requests"}</Btn>}{!pc && <OwnerFilter />}</PanelHead>
       {cs ? <Request width={width} /> : pc ? <Empty /> : <Worklist />}
     </div>
   );

@@ -4,7 +4,7 @@ AuthCare is an interactive demo of a prior authorization workspace for hospital 
 
 **All data is synthetic.** There are no real patients, no backend and no network calls. Changes are kept only in your own browser. Do not enter real patient information. AuthCare is not a medical device and must not be used for care.
 
-![AuthCare with a denied request open: the patient list sorted by urgency, and the criterion the payer did not accept](docs/screenshot.png)
+![AuthCare with the patient list sorted by urgency in the middle and every prior authorization request on the right](docs/screenshot.png)
 
 ## Try it
 

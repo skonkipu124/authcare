@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useApp } from "../context.js";
-import { enclosures, providerOf } from "../lib/appeal.js";
+import { enclosures, notEnclosed, providerOf } from "../lib/appeal.js";
 import { appealBy } from "../lib/worklist.js";
 import { isoDay, niceDay } from "../lib/time.js";
 import { Btn, Status } from "./ui.jsx";
@@ -15,7 +15,7 @@ export function Denial() {
   return (
     <section aria-label="Denial" className="shrink-0" style={{ margin: "0 16px 16px", padding: 12, borderRadius: 6, border: `1px solid ${t.border}`, borderLeft: `4px solid ${t.edge.bad}`, backgroundColor: t.raised, fontSize: 14, lineHeight: "20px" }}>
       <h3 className="font-semibold" style={{ fontSize: 14, color: t.bad }}>{cs.final ? "Denied after appeal" : `Denied ${niceDay(isoDay(on))}`}</h3>
-      <p style={{ margin: "4px 0 0", color: t.text }}>The payer did not accept <b className="font-semibold">{crit.title}</b>. {cs.denied}.</p>
+      <p style={{ margin: "4px 0 0", color: t.text }}>{crit.added ? "The payer now asks for" : "The payer did not accept"} <b className="font-semibold">{crit.title}</b>. {cs.denied}.</p>
       {cs.fsm === "DENIED" && !cs.final && <p style={{ margin: "4px 0 0", color: t.text2 }}>Appeal by {niceDay(appealBy(s, cs))}.</p>}
     </section>
   );
@@ -44,7 +44,7 @@ export default function Appeal() {
         <legend className="font-medium" style={{ padding: 0, fontSize: 14, color: t.text }}>Records to enclose, {appeal.enc.length} selected</legend>
         <ul style={{ margin: "4px 0 0", padding: 0, listStyle: "none", border: `1px solid ${t.border}`, borderRadius: 6, overflow: "hidden", backgroundColor: t.raised }}>
           {list.map((r, i) => {
-            const label = <span className="min-w-0 flex-1"><span className="font-medium">{r.title}</span><span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{r.detail}{r.proves ? ", on file for the denied criterion" : r.fresh ? ", new since the denial" : ""}</span></span>;
+            const label = <span className="min-w-0 flex-1"><span className="font-medium">{r.title}</span><span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{r.detail}{r.proves ? ", on file for the denied criterion" : r.cited ? ", cited in the letter" : r.fresh ? ", new since the denial" : ""}</span></span>;
             const row = { padding: "6px 10px", fontSize: 14, lineHeight: "20px", color: t.text, borderTop: i ? `1px solid ${t.border}` : 0 };
             return <li key={r.id} style={row}>{locked
               ? <button type="button" onClick={() => openRecord(r.id)} className="w-full text-left flex">{label}</button>
@@ -53,6 +53,7 @@ export default function Appeal() {
           {!list.length && <li style={{ padding: 10, fontSize: 14, color: t.text2 }}>No results, encounters or past treatment on file.</li>}
         </ul>
       </fieldset>
+      {!locked && notEnclosed(appeal).length > 0 && <p role="status" style={{ margin: "8px 0 0", fontSize: 14, lineHeight: "20px", color: t.gap }}>The letter cites records that are not enclosed: {notEnclosed(appeal).map((c) => c.words).join(", ")}. Select them or edit the letter.</p>}
       {!locked && <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>{(more || all.length > list.length) && <Btn small aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show fewer" : `Show ${all.length - list.length} more`}</Btn>}<Btn small icon={Plus} onClick={() => openForm("test")}>Add result</Btn><Btn small icon={Plus} onClick={() => openForm("visit")}>Add encounter note</Btn></div>}
       {locked
         ? <div style={{ marginTop: 10 }}><Btn small aria-expanded={reading} onClick={() => setReading(!reading)}>{reading ? "Hide letter" : "Read letter"}</Btn>{reading && <p style={{ ...paper, margin: "8px 0 0", whiteSpace: "pre-wrap" }}>{appeal.letter}</p>}</div>

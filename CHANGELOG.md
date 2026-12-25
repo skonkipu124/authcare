@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+
+- Denials point to the requirement the reason is about. When the payer asks for something new, it is added as its own criterion.
+- Appeal letters answer the denial reason. The records they cite are already selected, and leaving one out shows a warning.
+- Orders have a planned date. It shows in the lists, moves close surgery, infusions and scans up, and asks for a reminder when a signature is late.
+- Medicare drug plan decisions are expected in 72 hours, or 24 if expedited.
+- While a fax is compared with a criterion, the patient list shrinks to names, the fax scrolls to the result and there is one Attach button.
+- Lists show who owns each request and can be narrowed to one owner.
+- Providers can open the record, note or fax behind each criterion before they sign.
+- Fixed a crash when a renewal, or Priya Nair's Nurtec request, was denied.
+
 ## 2.0.0
 
 - A denial shows which criterion the payer did not accept, and that criterion no longer counts as met.

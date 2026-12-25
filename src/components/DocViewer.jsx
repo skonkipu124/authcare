@@ -43,7 +43,8 @@ function FaxPage({ page, n, total }) {
   );
 }
 
-export default function DocViewer({ item, start }) {
+/* `focus` keeps the viewer short enough for the window and scrolls to the marked lines. */
+export default function DocViewer({ item, start, focus }) {
   const { t } = useApp();
   const [page, setPage] = useState(start - 1);
   const [zoom, setZoom] = useState(1);
@@ -61,6 +62,9 @@ export default function DocViewer({ item, start }) {
   const pw = w * zoom;
   const ph = pw * 1.3;
   const side = rot % 180 !== 0;
+  const marks = item.pages[at].rows.map((x, i) => (x[2] ? i : -1)).filter((i) => i >= 0);
+  const mark = focus && marks.length ? (104 + ((marks[0] + marks[marks.length - 1]) / 2) * 25) / 416 : null;
+  useEffect(() => { if (mark !== null) box.current.scrollTop = 12 + mark * w * 1.3 - box.current.clientHeight / 2; }, [mark, w]);
   const tool = { width: 28, height: 28 };
   return (
     <div className="rounded-lg overflow-hidden flex flex-col" style={{ border: `1px solid ${t.border}`, backgroundColor: t.desk }}>
@@ -71,7 +75,7 @@ export default function DocViewer({ item, start }) {
         <IconBtn icon={RotateCw} label="Rotate 90 degrees" style={tool} onClick={() => setRot((r) => r + 90)} />
         <span className="ml-auto" style={{ ...mono, fontSize: 13, color: t.text2, paddingRight: 4 }}>{`p.${at + 1} of ${n}`}</span>
       </div>
-      <div ref={box} className="ac-scroll" style={{ maxHeight: 380, padding: 12 }}>
+      <div ref={box} className="ac-scroll" style={{ maxHeight: focus ? "max(180px, min(380px, 100dvh - 430px))" : 380, padding: 12 }}>
         <div className="relative mx-auto" style={{ width: side ? ph : pw, height: side ? pw : ph, transition: `width 280ms ${EASE}, height 280ms ${EASE}` }}>
           <div className="absolute" style={{ width: pw, height: ph, left: "50%", top: "50%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, transition: `transform 280ms ${EASE}, width 280ms ${EASE}, height 280ms ${EASE}` }}>
             <FaxPage page={item.pages[at]} n={at + 1} total={n} />

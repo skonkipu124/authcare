@@ -48,6 +48,10 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   const [term, setTerm] = useState("");
   /* Which patients the list shows, by what their requests need. */
   const [work, setWork] = useState("all");
+  /* Whose requests the lists show: everyone's, or one person's. */
+  const [owner, setOwner] = useState("all");
+  /* Panel widths while a fax is compared with a requirement. */
+  const [split, setSplit] = useState({ left: 40, right: 36 });
   const [ai, setAi] = useState(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState({ key: null, n: 0 });
@@ -91,6 +95,10 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   const cs = s.cases[requestId];
   const req = cs && { ...cs, order: orderOf(s.records, cs) };
   const mode = cs ? modes[requestId] || (cs.service && !/^[A-Z]/i.test(req.order.cpt) ? "p2" : "p1") : "p1";
+  /* A fax that can prove the open request, beside that request. The patient list steps back until it is attached or closed. */
+  const beside = bench && s.queue.find((q) => q.id === bench.id);
+  const comparing = !narrow && side.left.open && side.right.open && !!cs && cs.fsm === "MISSING_DOCS" && !!beside && beside.dir === "INBOUND" && !!beside.binds && beside.status !== "ATTACHED_TO_PA" && requestOfFax(s.cases, REPLIES, beside) === requestId;
+  const shown = comparing ? { left: { open: true, pct: split.left }, right: { open: true, pct: split.right } } : side;
   const send = (a) => dispatch({ ...a, at: now() });
 
   /* A panel the app opens replaces the other one (`solo`). A panel the user opens with its arrow bar leaves the other alone,
@@ -105,7 +113,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
     sideNow.current = next;
     setSide(next);
   };
-  const resizeSide = (which, pct, solo) => applySide(which, { pct: clampPct(pct), open: true }, solo);
+  const resizeSide = (which, pct, solo) => (comparing ? setSplit((x) => ({ ...x, [which]: Math.min(42, Math.max(30, pct)) })) : applySide(which, { pct: clampPct(pct), open: true }, solo));
   const expand = (which) => applySide(which, { open: true });
   const fold = (which) => applySide(which, { open: false });
   const SIDE_OF = { queue: "left", pa: "right" };
@@ -287,17 +295,19 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
     attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); toast("Signed (demo). The specialist can submit it."); },
     signAppeal: (id) => { send({ type: "SIGN_APPEAL", caseId: id }); toast("Letter signed (demo). The specialist can send it."); },
     returnToStaff: (id, reason) => { send({ type: "RETURN", caseId: id, reason }); toast(`Returned to ${s.cases[id].owner}`); },
+    remind: (id) => { send({ type: "REMIND", caseId: id }); toast(`Reminder sent to ${providerOf(s.cases[id]).short} (simulated)`); },
     startAppeal: (id) => { send({ type: "START_APPEAL", caseId: id }); pulse("c:appeal", 120); },
     sendAppeal: (id) => { send({ type: "SEND_APPEAL", caseId: id }); toast("Appeal sent to the payer (simulated)"); },
   };
 
-  const open = cs ? 4 - metCount(cs) : 0;
+  const total = cs ? cs.criteria.length : 0;
+  const open = cs ? total - metCount(cs) : 0;
   const fresh = s.queue.filter((q) => q.status === "NEW").length;
   const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
   const toDo = worklist(s, now()).filter((x) => !["wait", "done"].includes(x.level)).length;
-  const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
+  const w = (k) => (shown[k].open ? `${shown[k].pct}%` : `${RAIL}px`);
   const value = {
-    t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
+    t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side: shown, comparing, owner, setOwner, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
     hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, work, setWork, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion, goToFax, backToRequest, attached, pulse, view, setView, doctor, setDoctor, compareFax,
     sendToPa, requestLab, simulateReply, submitPa, act, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
@@ -326,7 +336,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
             <div className="absolute inset-0" style={{ padding: `0 ${w("right")} 0 ${w("left")}`, transition: dragging ? "none" : `padding 300ms ${EASE}` }}><PatientPanel /></div>
             <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
               <Sidecar which="left" shellW={width} railLabel="Faxes" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <FaxPanel width={inner} />}</Sidecar>
-              <Sidecar which="right" shellW={width} railLabel="Prior authorization" rail={cs ? <Ring done={4 - open} total={4} /> : !pc && toDo > 0 && <RailBadge kind="accent" n={toDo} label={`${toDo} need action`} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>
+              <Sidecar which="right" shellW={width} railLabel="Prior authorization" rail={cs ? <Ring done={total - open} total={total} /> : !pc && toDo > 0 && <RailBadge kind="accent" n={toDo} label={`${toDo} need action`} />}>{(inner) => <PaPanel width={inner} />}</Sidecar>
             </div>
           </div>
         )}

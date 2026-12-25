@@ -3,9 +3,11 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Send } from "lu
 import { useApp } from "../context.js";
 import { ageOn, monthOf, niceDay } from "../lib/time.js";
 import { HISTORY_KINDS, historyOf } from "../lib/history.js";
-import { TYPES, coverageOf, findRecords, orderOf, recordsOf, titleOf } from "../lib/records.js";
-import { WORK_FILTERS, authOf, inLevel, nextStep, openRequests, relevantRequest, renewalDue, requestStatus, topRequest, worklist } from "../lib/worklist.js";
+import { TYPES, coverageOf, findRecords, orderOf, recordsOf, requestsOf, titleOf } from "../lib/records.js";
+import { WORK_FILTERS, authOf, inLevel, nextStep, openRequests, ownedBy, plannedFor, relevantRequest, renewalDue, requestStatus, topRequest, worklist } from "../lib/worklist.js";
 import { tone } from "../lib/labels.js";
+import { ME } from "../data/fixtures.js";
+import OwnerFilter from "./OwnerFilter.jsx";
 import RecordForm from "./RecordForm.jsx";
 import RecordPage, { AddBtn, RecordRow, Row, Section, statusOf } from "./RecordPage.jsx";
 import { Btn, LevelBar, SearchBox, Status } from "./ui.jsx";
@@ -21,7 +23,7 @@ function requestNews(req, cs, now) {
       ? { kind: "gap", icon: AlertTriangle, title: "is due for renewal.", text: `The approval ends ${niceDay(authOf(cs, now).to)}.` }
       : { kind: "ok", icon: CheckCircle2, title: "is approved.", text: `Valid through ${niceDay(authOf(cs, now).to)}.` };
     case "SUBMITTED": case "PENDING_PAYER": return { kind: "info", icon: Send, title: "is pending payer review.", text: "Submitted, awaiting determination." };
-    case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: cs.final ? "The appeal was turned down." : cs.appeal ? "An appeal is being prepared." : `The payer did not accept ${cs.criteria.find((c) => c.id === cs.rejected).title}.` };
+    case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: cs.final ? "The appeal was turned down." : cs.appeal ? "An appeal is being prepared." : `${cs.adds ? "The payer now asks for" : "The payer did not accept"} ${cs.criteria.find((c) => c.id === cs.rejected).title}.` };
     case "READY_TO_SUBMIT": return { kind: "info", icon: Send, title: "is ready to submit.", text: "All payer criteria are met." };
     case "APPEAL": return { kind: "info", icon: Send, title: "is being appealed.", text: "Awaiting redetermination." };
     default: return { kind: "gap", icon: AlertTriangle, title: cs.renewal ? "is being renewed." : "needs prior authorization.", text: (!cs.renewal && req.trigger) || "Supporting documentation is needed." };
@@ -155,18 +157,19 @@ function Glance({ p }) {
 }
 
 function PatientList() {
-  const { t, s, now, term, work, setWork, patientId, requestId, openPatient, closePatient, openRecord, openForm } = useApp();
+  const { t, s, now, term, work, setWork, owner, patientId, requestId, openPatient, closePatient, openRecord, openForm } = useApp();
+  const own = ownedBy(s, owner);
   const box = useRef(null);
   const q = term.trim().toLowerCase();
   const at = now();
   const people = Object.values(s.records).filter((r) => r.type === "patient");
-  const inGroup = (p, g) => inLevel(s, p.id, at, g);
+  const inGroup = (p, g) => (owner === "all" || requestsOf(own.cases, p.id).length > 0) && inLevel(own, p.id, at, g);
   /* The open patient stays listed after a step moves the request to another group. */
   /* Most pressing first. The order holds while a patient is open, so a row does not move away mid-task. */
   const order = useRef([]);
   if (!patientId || !order.current.length) {
-    const place = Object.fromEntries(worklist(s, at).map((w, i) => [w.cs.id, i]));
-    const rank = (p) => { const id = relevantRequest(s, p.id, at, work) || topRequest(s, p.id, at); return id ? place[id] : 999; };
+    const place = Object.fromEntries(worklist(own, at).map((w, i) => [w.cs.id, i]));
+    const rank = (p) => { const id = relevantRequest(own, p.id, at, work) || topRequest(own, p.id, at); return id ? place[id] : 999; };
     order.current = [...people].sort((a, b) => rank(a) - rank(b)).map((p) => p.id);
   }
   const spot = (p) => (order.current.includes(p.id) ? order.current.indexOf(p.id) : -1);
@@ -185,7 +188,7 @@ function PatientList() {
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "14px 0 20px" }}>
         <div className="flex items-center gap-3" style={{ padding: "0 20px 8px" }}>
           <h1 className="font-bold" style={{ fontSize: 20, lineHeight: "26px", letterSpacing: "-.015em" }}>Patients</h1><span className="flex-1" style={{ fontSize: 14, color: t.text2 }}>{list.length}</span>
-          <Btn small onClick={() => openForm("patient")}>New patient</Btn>
+          <OwnerFilter /><Btn small onClick={() => openForm("patient")}>New patient</Btn>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Show patients" style={{ padding: "0 20px 10px" }}>
           {WORK_FILTERS.map(([k, l, kind]) => <FilterChip key={k} mark={kind} on={work === k} onClick={() => setWork(k)}>{l} {people.filter((p) => inGroup(p, k)).length}</FilterChip>)}
@@ -193,9 +196,11 @@ function PatientList() {
         <ul aria-label="Patients" style={{ margin: 0, padding: 0, listStyle: "none" }}>
           {list.map((p) => {
             const open = p.id === patientId;
-            const main = s.cases[open && requestId ? requestId : relevantRequest(s, p.id, at, work) || relevantRequest(s, p.id, at)];
+            const main = s.cases[open && requestId ? requestId : relevantRequest(own, p.id, at, work) || relevantRequest(own, p.id, at) || relevantRequest(s, p.id, at)];
             const [kind, label] = main ? requestStatus(s, main, at) : ["ok", "No open requests"];
-            const more = main ? openRequests(s, p.id, at).filter((id) => id !== main.id).length : 0;
+            const more = main ? openRequests(own, p.id, at).filter((id) => id !== main.id).length : 0;
+            const step = main && nextStep(s, main, at);
+            const plan = main && step.level !== "done" && plannedFor(s, main, at);
             return (
               <li key={p.id} data-open={open || undefined} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: open ? t.sub : undefined }}>
                 <button type="button" aria-expanded={open} onClick={() => (open ? closePatient() : openPatient(p.id, main ? main.id : null))} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "7px 20px", outlineOffset: -2 }}>
@@ -204,7 +209,7 @@ function PatientList() {
                     <span className="block font-semibold" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{p.name}</span>
                     <span className="block" style={{ fontSize: 14, lineHeight: "20px", color: t.text2 }}>{ageOn(p.dob, now())} {p.sex[0]}, DOB {niceDay(p.dob)}, <span className="whitespace-nowrap">{p.mrn}</span>{p.reason && <><br />{p.reason}</>}</span>
                   </span>
-                  <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={kind}>{label}</Status>{main && <span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{orderOf(s.records, main).short}<br />{nextStep(s, main, at).text}{more > 0 && <span className="block font-medium" style={{ color: t.text }}>{more} more open request{more > 1 ? "s" : ""}</span>}</span>}</span>
+                  <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={kind}>{label}</Status>{main && <span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{orderOf(s.records, main).short}, {main.owner === ME ? "yours" : main.owner}<br />{step.text}{plan && <span className="block font-medium" style={{ color: t.text }}>{plan.text}</span>}{more > 0 && <span className="block font-medium" style={{ color: t.text }}>{more} more open request{more > 1 ? "s" : ""}</span>}</span>}</span>
                   <ChevronDown size={16} color={t.muted} aria-hidden="true" className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
                 </button>
                 {open && <Glance p={p} />}
@@ -219,8 +224,35 @@ function PatientList() {
   );
 }
 
+/* While a fax is compared with a requirement, the list is only names and colors. A name leaves the comparison and opens that patient. */
+function ShortList() {
+  const { t, s, now, patientId, openPatient } = useApp();
+  const at = now();
+  const place = worklist(s, at).map((w) => w.cs.patient);
+  const rank = (p) => (place.includes(p.id) ? place.indexOf(p.id) : 999);
+  const people = Object.values(s.records).filter((r) => r.type === "patient").sort((a, b) => rank(a) - rank(b));
+  return (
+    <div className="ac-scroll ac-fade flex-1">
+      <h1 className="font-bold" style={{ padding: "12px 16px 8px", fontSize: 15, lineHeight: "20px" }}>Patients</h1>
+      <ul aria-label="Patients" style={{ margin: 0, padding: 0, listStyle: "none" }}>{people.map((p) => {
+        const top = s.cases[p.id === patientId ? relevantRequest(s, p.id, at) : topRequest(s, p.id, at)];
+        const [kind, label] = top ? requestStatus(s, top, at) : ["ok", "No open requests"];
+        const on = p.id === patientId;
+        return (
+          <li key={p.id} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: on ? t.sub : undefined }}>
+            <button type="button" aria-current={on ? "true" : undefined} onClick={() => openPatient(p.id)} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "7px 16px 7px 20px", outlineOffset: -2 }}>
+              <LevelBar kind={kind} />
+              <span className="min-w-0" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}><span className={`block truncate ${on ? "font-semibold" : "font-medium"}`}>{p.name}</span><span className="block truncate" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{label}</span></span>
+            </button>
+          </li>
+        );
+      })}</ul>
+    </div>
+  );
+}
+
 export default function PatientPanel() {
-  const { t, s, pc, record, setRecord, term, setTerm, pages, back } = useApp();
+  const { comparing,  t, s, pc, record, setRecord, term, setTerm, pages, back } = useApp();
   const page = !term.trim() && pages[pages.length - 1];
   const live = page && (page.form || (s.records[page.id] && !s.records[page.id].removed));
   const reading = pc && record && !term.trim();
@@ -230,7 +262,7 @@ export default function PatientPanel() {
         {(live || reading) && <Btn onClick={live ? back : () => setRecord(false)} style={{ height: 32 }}>{live ? "Back" : "All patients"}</Btn>}
         <div className="flex-1 min-w-0"><SearchBox id="patient-search" label="Search patients, medications, results" value={term} onChange={setTerm} /></div>
       </div>
-      {live ? (page.form ? <RecordForm key={pages.length} page={page} /> : <RecordPage key={`${pages.length}${page.id}`} id={page.id} />) : reading ? <Record /> : <PatientList />}
+      {live ? (page.form ? <RecordForm key={pages.length} page={page} /> : <RecordPage key={`${pages.length}${page.id}`} id={page.id} />) : reading && !comparing ? <Record /> : comparing && !term.trim() ? <ShortList /> : <PatientList />}
     </main>
   );
 }

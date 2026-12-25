@@ -63,11 +63,11 @@ const LIST = [
       { pa: "pa-nurtec", for: "G43.009" },
       { pa: "pa-aimovig", for: "G43.009" },
       { name: "Sumatriptan 50 mg", for: "G43.009", sig: "1 tablet at the start of a migraine", qty: "9 tablets / 30 days", fills: monthly("2026-10-19") },
-      { name: "Propranolol 40 mg", for: "G43.009", sig: "1 tablet twice daily", qty: "60 tablets / 30 days", fills: monthly("2026-11-30", "2026-10-31", "2026-10-01") },
+      { name: "Propranolol 40 mg", for: "G43.009", sig: "1 tablet twice daily", qty: "60 tablets / 30 days", fills: monthly("2026-12-02", "2026-11-02", "2026-10-03", "2026-09-03") },
     ],
     tests: [["Hemoglobin", "13.1 g/dL", "2026-08-20", false]],
     notes: [
-      ["2026-12-02", "Telehealth visit", "Down from 6 to 3 migraine days a month on propranolol. Sumatriptan helps only half the time. Rizatriptan was tried at an outside clinic. Starting Nurtec as needed."],
+      ["2026-12-02", "Telehealth visit", "Still five migraine days a month after three months of propranolol. Sumatriptan helps only half the time. Rizatriptan was tried at an outside clinic. Starting Nurtec as needed."],
       ["2026-09-03", "Telehealth visit", "Payer denied Aimovig and required a second oral preventive. Starting propranolol."],
       ["2026-08-20", OKAFOR, "Six migraine days a month. Three months of amitriptyline did not help. Requesting Aimovig."],
     ],

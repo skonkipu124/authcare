@@ -34,7 +34,7 @@ export function recordToFhir(r, records) {
     };
     case "service": return {
       resourceType: "ServiceRequest", id: r.id, status: { Active: "active", Completed: "completed" }[r.status] || "revoked", intent: "order", code: drugOf({ name: r.name, cpt: r.code }), subject,
-      ...(r.written && { authoredOn: r.written }), ...(records[r.reason] && { reasonReference: [{ reference: `Condition/${r.reason}`, display: records[r.reason].name }] }), ...(r.site && { locationCode: [{ text: r.site }] }),
+      ...(r.written && { authoredOn: r.written }), ...(records[r.reason] && { reasonReference: [{ reference: `Condition/${r.reason}`, display: records[r.reason].name }] }), ...(r.planned && { occurrenceDateTime: r.planned }), ...(r.site && { locationCode: [{ text: r.site }] }),
     };
     case "test": return {
       resourceType: "Observation", id: r.id, status: "final", category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: /x-ray|mri|\bct\b|ultrasound/i.test(r.name) ? "imaging" : "laboratory" }] }],

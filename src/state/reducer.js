@@ -2,9 +2,9 @@ import { ts, daysOld, isoDay, niceDay } from "../lib/time.js";
 import { LAB_LIMIT, CORR_MAYA, LAB, ME, PHARMACY, SENDER, STAFF, F, QUEUE, REPLIES } from "../data/fixtures.js";
 import { PATIENTS } from "../data/patients.js";
 import { MAIN, REQUESTS, TERM, docEv, newRequest, renewalQuestion } from "../data/requests.js";
-import { TYPES, canRequest, orderOf, problems, recordId, recordsOf, requestFor, seedRecords, titleOf } from "../lib/records.js";
+import { TYPES, canRequest, matching, orderOf, problems, recordId, recordsOf, requestFor, seedRecords, titleOf } from "../lib/records.js";
 import { draftAppeal, isRejected, providerOf } from "../lib/appeal.js";
-import { appealBy, authOf, followUps } from "../lib/worklist.js";
+import { appealBy, authOf, followUps, needsReminder } from "../lib/worklist.js";
 
 const SIGNATURE_NEEDED = "NEEDS_CLINICAL_ATTESTATION";
 const SIGNATURE = { id: "c4", title: "Provider attestation", rule: "Completed by the ordering provider only. Never auto-filled.", ev: [] };
@@ -17,17 +17,17 @@ const STEP_LOG = {
 
 /* What a request holds before anything has happened to it. `rejected` is the requirement a denial points to, `calls` are the notes of
    calls to the payer, and `final` marks a denial that was upheld on appeal. */
-const OPEN = { denied: null, rejected: null, appeal: null, final: false, docs: {}, attestation: null, authNo: null, p2p: null, priority: "standard", told: {}, toSign: null, returned: null, calls: [] };
+const OPEN = { denied: null, rejected: null, appeal: null, final: false, docs: {}, attestation: null, authNo: null, p2p: null, priority: "standard", told: {}, toSign: null, reminded: null, returned: null, calls: [] };
+
+/* What a denial does to a request: it points to one requirement, or adds the one the payer now asks for. */
+function deny(records, cs, at) {
+  const criteria = cs.criteria.filter((c) => !c.added);
+  return { denied: cs.denial, rejected: cs.adds ? "c5" : cs.rejects, criteria: cs.adds ? [...criteria, { ...check(records, cs, { ...cs.adds, id: "c5" }, at), added: true }] : criteria };
+}
 
 /* The newest record that fits a requirement, and why it falls short if it does. */
 function prove(records, req, link, now) {
-  const key = (link.key || "").toLowerCase();
-  const fits = (r) => {
-    if (link.of === "med") return r.id === records[req.med].reason;
-    if (link.latest !== undefined) return r.name.toLowerCase().includes(link.latest);
-    return (link.type === "condition" ? r.code : link.type === "visit" ? r.date : r.name).toLowerCase() === key;
-  };
-  const rec = recordsOf(records, req.patient, link.type).find((r) => fits(r) && !["Resolved", "Inactive"].includes(r.status));
+  const rec = matching(records, req, link);
   if (!rec) return { rec: null, ok: false };
   const age = rec.date ? daysOld(rec.date, now) : 0;
   if (link.maxAge && age > link.maxAge) return { rec, ok: false, old: age };
@@ -55,7 +55,7 @@ function openRequest(r, records) {
   delete req.order;
   delete req.steps;
   const cs = {
-    ...req, ...OPEN, fsm, owner: STAFF[r.owner || 0], toSign: r.toSign ? ts(r.toSign) : null, history, ...(["DENIED", "APPEAL"].includes(fsm) && { denied: r.denial, rejected: r.rejects }), authNo: approvedAt ? r.ref : null,
+    ...req, ...OPEN, fsm, owner: STAFF[r.owner || 0], toSign: r.toSign ? ts(r.toSign) : null, history, authNo: approvedAt ? r.ref : null,
     told: approvedAt ? { [service ? "scheduling" : "pharmacy"]: approvedAt, patient: approvedAt } : {},
     attestation: r.signed ? { rationale: r.signed, note: "", at: signedAt } : null,
     criteria: [
@@ -63,7 +63,9 @@ function openRequest(r, records) {
       { ...SIGNATURE, status: r.signed ? "ATTESTED" : SIGNATURE_NEEDED },
     ],
   };
-  return fsm === "APPEAL" ? { ...cs, appeal: { ...draftAppeal(records, cs), signed: last, sentAt: last } } : cs;
+  if (!["DENIED", "APPEAL"].includes(fsm)) return cs;
+  const denied = { ...cs, ...deny(records, cs, last) };
+  return fsm === "APPEAL" ? { ...denied, appeal: { ...draftAppeal(records, denied), signed: last, sentAt: last } } : denied;
 }
 
 export function initialState() {
@@ -325,7 +327,11 @@ export function reducer(s, a) {
         const { toSign, signed, enc, letter } = cs.appeal;
         return cs.fsm !== "DENIED" || toSign || signed || !enc.length || !letter.trim() ? s : sent({ appeal: { ...cs.appeal, toSign: at, returned: null } });
       }
-      return cs.fsm !== "MISSING_DOCS" || cs.toSign || !cs.criteria.slice(0, 3).every(isDone) ? s : sent({ toSign: at, returned: null });
+      return cs.fsm !== "MISSING_DOCS" || cs.toSign || !cs.criteria.slice(0, 3).every(isDone) ? s : sent({ toSign: at, reminded: null, returned: null });
+    }
+    case "REMIND": {
+      const cs = s.cases[a.caseId];
+      return needsReminder(s, cs, at) ? log(patchCase(s, a.caseId, { reminded: at }), at, "Tech", `Reminder sent to ${providerOf(cs).short}`, a.caseId, "SENT FOR SIGNATURE", "REMINDED") : s;
     }
     case "RETURN": {
       const cs = s.cases[a.caseId];
@@ -384,7 +390,7 @@ export function reducer(s, a) {
       if (a.to === "DRAFT" || a.to === "APPEAL" || (cs.fsm === "DENIED" && a.to === "APPROVED" && cs.p2p !== "REQUESTED")) return s;
       const n = transition(s, a.caseId, a.to, a.role, a.action, at);
       if (n === s) return s;
-      if (a.to === "DENIED") return fileDecision(patchCase(n, a.caseId, { p2p: null, told: {}, calls: [], ...(cs.fsm === "APPEAL" ? { final: true } : { denied: cs.denial, rejected: cs.rejects, appeal: null, final: false }) }), a.caseId, at);
+      if (a.to === "DENIED") return fileDecision(patchCase(n, a.caseId, { p2p: null, told: {}, calls: [], ...(cs.fsm === "APPEAL" ? { final: true } : { ...deny(s.records, cs, at), appeal: null, final: false }) }), a.caseId, at);
       return a.to === "APPROVED" ? fileDecision(patchCase(n, a.caseId, { authNo: cs.ref, told: {}, p2p: null, calls: [] }), a.caseId, at) : n;
     }
     case "P2P": {
@@ -424,7 +430,7 @@ export function reducer(s, a) {
       if (cs.fsm !== "APPROVED" || cs.service) return s;
       let n = patchCase(s, a.caseId, {
         renewal: true, attestation: null, docs: {}, denied: null, rejected: null, appeal: null, final: false, calls: [], priority: "standard", ref: `${cs.ref.replace(/-R\d+$/, "")}-R${(Number((/-R(\d+)$/.exec(cs.ref) || [])[1]) || 0) + 1}`,
-        ...renewalQuestion(cs.short), criteria: cs.criteria.map((c) => (c.link ? check(s.records, cs, c, at) : { ...c, status: SIGNATURE_NEEDED })),
+        ...renewalQuestion(cs.short), criteria: cs.criteria.filter((c) => !c.added).map((c) => (c.link ? check(s.records, cs, c, at) : { ...c, status: SIGNATURE_NEEDED })),
       });
       n = transition(n, a.caseId, "DRAFT", "Tech", "Renewal started", at);
       return transition(n, a.caseId, "MISSING_DOCS", "FHIR Adapter", `${n.cases[a.caseId].criteria.filter(isDone).length} of 4 criteria met from the chart`, at);

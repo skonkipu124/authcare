@@ -3,7 +3,7 @@ import { REPLIES } from "../data/fixtures.js";
 import { isDone } from "../state/reducer.js";
 import { human } from "./labels.js";
 import { providerOf } from "./appeal.js";
-import { coverageOf, requestsOf } from "./records.js";
+import { coverageOf, orderOf, requestsOf } from "./records.js";
 import { addDays, clockTime, daysOld, isoDay, niceDay } from "./time.js";
 
 /* What a specialist has to do next on each request. The list, its filters and the footer all read this. */
@@ -36,16 +36,32 @@ export function appealBy(s, cs) {
 /* A payer's open question about a request that is under review. */
 export const infoRequest = (s, id) => s.queue.find((q) => q.asks === id && q.status !== "RESOLVED");
 
-/* When to expect the payer's answer, or the later date the payer gave on a call. Demo values: 7 days for a standard review and 3 for an
-   expedited one, then 30 for an appeal, or 7 for one to a Medicare drug plan. */
+/* When to expect the payer's answer, or the later date the payer gave on a call. Medicare drug plans have 72 hours, 24 if expedited, and
+   7 days for an appeal, 72 hours if expedited. The rest are demo values: 7 days, 3 if expedited, and 30 for an appeal, 3 if expedited. */
 export function decisionDue(s, cs) {
   if (!["SUBMITTED", "PENDING_PAYER", "APPEAL"].includes(cs.fsm)) return null;
   if (cs.calls.length) return cs.calls[0].next;
   const plan = coverageOf(s.records, cs.patient);
-  const days = cs.fsm === "APPEAL" ? (!cs.service && plan && /medicare/i.test(plan.name) ? 7 : 30) : cs.priority === "expedited" ? 3 : 7;
+  const partD = !cs.service && plan && /medicare/i.test(plan.name);
+  const [standard, expedited] = cs.fsm === "APPEAL" ? [partD ? 7 : 30, 3] : partD ? [3, 1] : [7, 3];
+  const days = cs.priority === "expedited" ? expedited : standard;
   return addDays(isoDay(lastAt(cs, cs.fsm === "APPEAL" ? "APPEAL" : "SUBMITTED")), days);
 }
 export const overdue = (s, cs, now) => { const due = decisionDue(s, cs); return !!due && due < isoDay(now); };
+
+/* The surgery, infusion or scan a request is for, while it is still ahead. `soon` moves the request up its list. */
+export const SOON = 14;
+export function plannedFor(s, cs, now) {
+  const { planned, event } = orderOf(s.records, cs);
+  const left = planned ? -daysOld(planned, now) : -1;
+  return left < 0 ? null : { day: planned, event, soon: left <= SOON, text: `${event} ${niceDay(planned)}` };
+}
+/* The provider has had a request since an earlier day, the date is close, and nobody has asked about it today. */
+export const needsReminder = (s, cs, now) => {
+  const plan = plannedFor(s, cs, now);
+  const asked = Math.max(cs.toSign || 0, cs.reminded || 0);
+  return !!cs.toSign && !!plan && plan.soon && isoDay(asked) < isoDay(now);
+};
 
 /* Who to tell once a request is decided for good. */
 export const followUps = (cs) => (cs.final ? [["patient", "Tell patient about external review", "Patient told about external review"]] : [
@@ -78,7 +94,7 @@ export function nextStep(s, cs, now) {
     }
     default: {
       const c = cs.criteria.find((k) => !isDone(k));
-      if (!c || c.id === "c4") return cs.toSign ? to("wait", `With ${short} for signature`) : act(`${cs.returned ? "Fix and resend" : "Send"} to ${short}`);
+      if (!c || c.id === "c4") return needsReminder(s, cs, now) ? act(`Remind ${short} to sign`) : cs.toSign ? to("wait", `With ${short} for signature`) : act(`${cs.returned ? "Fix and resend" : "Send"} to ${short}`);
       const reply = c.fax && REPLIES[c.fax] && s.queue.some((q) => q.id === REPLIES[c.fax].item.id);
       if (reply) return act("Attach the reply");
       return c.fax && s.queue.some((q) => q.id === c.fax) ? to("wait", "Records requested") : act(`Missing: ${c.title}`);
@@ -110,16 +126,19 @@ function howTo(s, cs, now) {
     }
     default: {
       const c = cs.criteria.find((k) => !isDone(k));
-      return !c || c.id === "c4" ? (cs.returned ? `${providerOf(cs).short}: ${cs.returned.reason}` : "The other 3 criteria are met.") : c.why || c.rule;
+      return !c || c.id === "c4" ? (cs.returned ? `${providerOf(cs).short}: ${cs.returned.reason}` : cs.toSign ? `Sent for signature ${niceDay(isoDay(cs.toSign))}.${cs.reminded ? ` Reminder sent ${niceDay(isoDay(cs.reminded))}.` : ""}` : "The other 3 criteria are met.") : c.why || c.rule;
     }
   }
 }
 
-/* Every patient's requests by level, the most pressing first. Within a level, an overdue decision comes first, and missing documents come before approvals to close,
+/* The state with only one person's requests in it. */
+export const ownedBy = (s, owner) => (owner === "all" ? s : { ...s, cases: Object.fromEntries(Object.entries(s.cases).filter(([, cs]) => cs.owner === owner)) });
+
+/* Every patient's requests by level, the most pressing first. Within a level, an overdue decision comes first, then a planned date in the next two weeks. Missing documents come before approvals to close,
    and what has a later date comes last. An expedited request goes before others of its kind. */
 export function worklist(s, now) {
-  const rank = (cs) => (overdue(s, cs, now) ? -1 : ["MISSING_DOCS", "DRAFT"].includes(cs.fsm) ? 0 : cs.fsm === "APPROVED" && followUps(cs).some((f) => !f.at) ? 1 : 2);
-  const due = (cs) => decisionDue(s, cs) || (cs.fsm === "DENIED" ? appealBy(s, cs) : cs.fsm === "APPROVED" ? authOf(cs, now).to : isoDay(cs.history[0][1]));
+  const rank = (cs) => (overdue(s, cs, now) ? -2 : (plannedFor(s, cs, now) || {}).soon ? -1 : ["MISSING_DOCS", "DRAFT"].includes(cs.fsm) ? 0 : cs.fsm === "APPROVED" && followUps(cs).some((f) => !f.at) ? 1 : 2);
+  const due = (cs) => (plannedFor(s, cs, now) || {}).day || decisionDue(s, cs) || (cs.fsm === "DENIED" ? appealBy(s, cs) : cs.fsm === "APPROVED" ? authOf(cs, now).to : isoDay(cs.history[0][1]));
   return Object.values(s.cases).filter((cs) => !s.records[cs.patient].removed)
     .map((cs) => ({ cs, ...nextStep(s, cs, now), how: howTo(s, cs, now), rank: rank(cs), due: due(cs) }))
     .sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level) || a.rank - b.rank || (b.cs.priority === "expedited") - (a.cs.priority === "expedited") || a.due.localeCompare(b.due));

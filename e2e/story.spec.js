@@ -311,6 +311,9 @@ test("a request goes out, comes back and is attached across the two panels", asy
   /* Both panels stay open while the reply is compared with the criterion. */
   await expect(button(page, "Close prior authorization")).toBeVisible();
   await expect(faxes.getByText("Payer asks:", { exact: false })).toBeVisible();
+  /* The patient list steps back, the result is in view, and there is one place to attach. */
+  await expect(page.getByRole("list", { name: "Patients" }).getByText("DOB", { exact: false })).toHaveCount(0);
+  await expect(button(page, /^Attach/)).toHaveCount(1);
   await button(page, "Attach to prior authorization").click();
   await expect(button(page, "Open faxes")).toBeVisible();
   await expect(pa(page).getByRole("button", { name: "Faxed reply" })).toBeVisible();
@@ -376,8 +379,7 @@ test("the list shows what to work on next", async ({ page }) => {
   await expect(patient(page, "Maya Alvarez")).toContainText("Missing: Recent HbA1c");
   await expect(patient(page, "Walter Briggs")).toContainText("Renew by Jan 14, 2027");
   await button(page, /^Waiting/).click();
-  await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).filter({ hasText: "Denise Carter" })).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(2);
   await button(page, /^All/).click();
   await patient(page, "Elena Rossi").click();
   await expect(pa(page).getByRole("button", { name: /^MRI/ }).first()).toHaveAttribute("aria-pressed", "true");
@@ -388,7 +390,7 @@ test("the list shows what to work on next", async ({ page }) => {
 });
 
 test("a color bar shows how each patient stands, and follows the work", async ({ page }) => {
-  await expect(page.getByTitle("8 need action")).toBeVisible();
+  await expect(page.getByTitle("9 need action")).toBeVisible();
   const bar = (name) => rows(page).filter({ hasText: name }).locator("[data-level]");
   const levels = { "Marcus Chen": "bad", "Grace Thompson": "info", "Maya Alvarez": "gap", "Hannah Lee": "ok" };
   for (const [name, level] of Object.entries(levels)) await expect(bar(name)).toHaveAttribute("data-level", level);
@@ -569,3 +571,48 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [960, 640], 
     expect(size).toEqual({ x: 0, y: 0, bar: 0, root: 0 });
   });
 }
+
+test("the lists can be narrowed to one owner", async ({ page }) => {
+  await main(page).getByLabel("Show requests owned by").selectOption("Nina Flores");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Surgery Dec 18, 2026");
+  await button(page, "Open prior authorization").click();
+  await expect(pa(page).getByRole("listitem")).toHaveCount(2);
+  await pa(page).getByLabel("Show requests owned by").selectOption("My requests");
+  await expect(rows(page).filter({ hasText: "Denise Carter" })).toHaveCount(0);
+  await expect(rows(page).first()).toContainText("yours");
+});
+
+test("a close surgery date asks for the signature, and the provider reads the evidence first", async ({ page }) => {
+  await patient(page, "Denise Carter").click();
+  await expect(pa(page).getByRole("region", { name: "Follow-up" })).toContainText("Surgery planned");
+  await button(page, "Remind Dr. Whitfield", { exact: true }).click();
+  await expect(pa(page).getByText("Reminder sent Dec 8")).toBeVisible();
+  await button(page, /^Provider view/).click();
+  await expect(page.getByText("Surgery planned for Dec 18, 2026.")).toBeVisible();
+  await button(page, /^View Progress note/).click();
+  await expect(page.getByRole("region", { name: /^Source: Progress note/ })).toContainText("Pain limits walking to one block");
+});
+
+test("the provider can open the attached fax before signing", async ({ page }) => {
+  await openMaya(page);
+  await attachLab(page);
+  await button(page, "Send to Dr. Okafor to sign").click();
+  await button(page, /^Provider view/).click();
+  await button(page, "View Faxed reply").click();
+  await expect(page.getByRole("img", { name: /Laboratory Report/ })).toBeVisible();
+  await button(page, "View Fill history, 120 days").click();
+  await expect(page.getByRole("region", { name: /^Source: Fill history/ })).toContainText("Nov 13, 2026, 30 days");
+});
+
+test("an appeal warns when a cited record is left out", async ({ page }) => {
+  await patient(page, "Priya Nair").click();
+  await main(page).getByRole("button", { name: /^Aimovig/ }).click();
+  await expect(pa(page).getByText("4 of 5 accepted")).toBeVisible();
+  await expect(pa(page).getByRole("region", { name: "Denial" })).toContainText("The payer now asks for Step therapy: second preventive");
+  await button(page, "Start appeal").click();
+  const form = pa(page).getByRole("region", { name: "Appeal" });
+  await expect(form.getByText("Records to enclose, 3 selected")).toBeVisible();
+  await form.getByRole("checkbox", { name: /cited in the letter/ }).first().uncheck();
+  await expect(form.getByRole("status")).toContainText("not enclosed");
+});

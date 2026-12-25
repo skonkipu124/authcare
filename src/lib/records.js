@@ -21,7 +21,7 @@ export const TYPES = {
   service: {
     one: "Order", many: "Orders", fields: [
       { k: "name", label: "Imaging, procedure or infusion", required: true, hint: "For example, MRI right wrist without contrast" }, { k: "code", label: "CPT or HCPCS code", required: true, hint: "Such as 73221 or J1745" },
-      { k: "reason", label: "Indication", kind: "condition" }, { k: "written", label: "Date ordered", kind: "date", past: true }, { k: "site", label: "Performing location" },
+      { k: "reason", label: "Indication", kind: "condition" }, { k: "written", label: "Date ordered", kind: "date", past: true }, { k: "site", label: "Performing location" }, { k: "planned", label: "Planned date", kind: "date" },
       { k: "status", label: "Status", kind: "select", options: ["Active", "Completed", "Canceled"], required: true }],
   },
   test: {
@@ -69,8 +69,8 @@ export function seedRecords(patients, requests) {
       put("med", p.id, name, { name, fullName: o.brief ? o.name : "", sig: o.sig, qty: o.qty, reason: m.for ? recordId("condition", p.id, m.for) : "", written: o.written || "", status: "Active", fills: m.fills || [], ndc: o.ndc || "", rxnorm: o.rxnorm || "" });
     });
     (p.services || []).forEach((o) => {
-      const { brief, cpt, site, written } = requests[o.pa].order;
-      put("service", p.id, brief, { name: brief, code: cpt, site, written, reason: recordId("condition", p.id, o.for), status: "Active" });
+      const { brief, cpt, site, planned, written } = requests[o.pa].order;
+      put("service", p.id, brief, { name: brief, code: cpt, site, planned: planned || "", written, reason: recordId("condition", p.id, o.for), status: "Active" });
     });
     p.tests.forEach(([name, value, date, out]) => put("test", p.id, `${name} ${date}`, { name, value, date, flag: out ? "Abnormal" : "Normal", source: "Chart" }));
     p.notes.forEach(([date, name, note, who]) => put("visit", p.id, date, { name, date, who: who || "Dr. Okafor", note }));
@@ -82,18 +82,30 @@ export function seedRecords(patients, requests) {
 const dateOf = (r) => r.date || r.written || "";
 export const recordsOf = (records, pid, type) => Object.values(records).filter((r) => r.pid === pid && r.type === type && !r.removed)
   .sort((a, b) => (type === "test" || type === "visit" ? dateOf(b).localeCompare(dateOf(a)) : 0));
+/* The newest active record that fits a rule: by the patient's indication, by part of a name, or by an exact key. */
+export function matching(records, req, link) {
+  const key = (link.key || "").toLowerCase();
+  const fits = (r) => {
+    if (link.of === "med") return r.id === records[req.med].reason;
+    if (link.latest !== undefined) return r.name.toLowerCase().includes(link.latest);
+    return (link.type === "condition" ? r.code : link.type === "visit" ? r.date : r.name).toLowerCase() === key;
+  };
+  return recordsOf(records, req.patient, link.type).find((r) => fits(r) && !["Resolved", "Inactive"].includes(r.status)) || null;
+}
 export const coverageOf = (records, pid) => recordsOf(records, pid, "coverage")[0];
 export const testsNamed = (records, pid, name) => recordsOf(records, pid, "test").filter((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase());
 export const requestFor = (cases, medId) => Object.values(cases).find((c) => c.med === medId);
 export const requestsOf = (cases, pid) => Object.values(cases).filter((c) => c.patient === pid);
 /* Procedures use CPT codes. Drugs given in the hospital, such as infusions, use HCPCS codes that start with a letter. */
 export const codeName = (code) => `${/^[A-Z]/i.test(code) ? "HCPCS" : "CPT"} ${code}`;
+/* What a planned date is for. CPT codes that start with 7 are imaging, and the lower ones are surgery. */
+export const eventName = (code) => (/^[A-Z]/i.test(code) ? "Infusion" : /^7/.test(code) ? "Imaging" : /^[1-6]/.test(code) ? "Surgery" : "Procedure");
 /* `med` on a request is the id of the ordered record: a medication, or an imaging or procedure order.
    The order is always read from that record, so an edit there reaches the request. */
 export const canRequest = (r) => r.type === "med" || r.type === "service";
 export const orderOf = (records, req) => {
   const m = records[req.med];
-  if (m.type === "service") return { brief: m.name, name: m.name, short: req.short, sig: `${codeName(m.code)}${m.site ? `, ${m.site}` : ""}`, qty: "1", qtyValue: 1, cpt: m.code, written: m.written };
+  if (m.type === "service") return { brief: m.name, name: m.name, short: req.short, sig: `${codeName(m.code)}${m.site ? `, ${m.site}` : ""}`, qty: "1", qtyValue: 1, cpt: m.code, planned: m.planned || null, event: eventName(m.code), written: m.written };
   return { brief: m.name, name: m.fullName || m.name, short: req.short, sig: m.sig, qty: m.qty, qtyValue: parseFloat(m.qty) || 1, ndc: m.ndc, rxnorm: m.rxnorm, written: m.written };
 };
 /* The prior authorization a fax belongs to: the one that asked for it, or the one it can prove. */

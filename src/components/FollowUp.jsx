@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApp } from "../context.js";
 import { ME, STAFF } from "../data/fixtures.js";
 import { addDays, isoDay, niceDay, niceWhen } from "../lib/time.js";
-import { decisionDue, overdue } from "../lib/worklist.js";
+import { decisionDue, overdue, plannedFor } from "../lib/worklist.js";
 import { Btn } from "./ui.jsx";
 
 /* Who looks after a request, when the payer should answer, and what was said on the phone. */
@@ -36,6 +36,7 @@ export default function FollowUp() {
   const { t, s, now, cs, requestId, act } = useApp();
   const [open, setOpen] = useState(false);
   const due = decisionDue(s, cs);
+  const plan = plannedFor(s, cs, now());
   const late = overdue(s, cs, now());
   return (
     <section data-flash="c:follow" aria-label="Follow-up" className="shrink-0" style={{ padding: 16, borderBottom: `1px solid ${t.border}`, fontSize: 14, lineHeight: "20px" }}>
@@ -45,6 +46,7 @@ export default function FollowUp() {
         <select id="pa-owner" value={cs.owner} onChange={(e) => act.send({ type: "SET_OWNER", caseId: requestId, to: e.target.value })} style={{ width: "100%", maxWidth: 220, padding: "4px 6px", fontSize: 14, color: t.text, backgroundColor: t.raised, border: `1px solid ${t.field}`, borderRadius: 6 }}>
           {STAFF.map((n) => <option key={n} value={n}>{n}{n === ME ? " (you)" : ""}</option>)}
         </select>
+        {plan && <><span style={{ color: t.text2 }}>{plan.event} planned</span><span className="font-medium" style={{ color: t.text }}>{niceDay(plan.day)}{due && due >= plan.day && <span style={{ color: t.gap }}>, before the decision is expected</span>}</span></>}
         {due && <><span style={{ color: t.text2 }}>Decision expected</span><span className="font-medium" style={{ color: late ? t.gap : t.text }}>{niceDay(due)}{late ? ", overdue" : ""}</span></>}
       </div>
       {due && !open && <div style={{ marginTop: 10 }}><Btn small kind={late ? "primary" : "secondary"} onClick={() => setOpen(true)}>Log a call</Btn></div>}

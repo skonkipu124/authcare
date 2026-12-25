@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BASE, daysOld } from "../lib/time.js";
-import { QUEUE } from "../data/fixtures.js";
+import { BASE, daysOld, niceDay } from "../lib/time.js";
+import { QUEUE, REPLIES } from "../data/fixtures.js";
 import { MAIN, REQUESTS } from "../data/requests.js";
 import { coverageOf, orderOf, problems, recordsOf, requestsOf } from "../lib/records.js";
 import { buildFhir, patientBundle } from "../lib/fhir.js";
-import { draftAppeal, enclosures, isRejected } from "../lib/appeal.js";
-import { appealBy, authOf, inLevel, decisionDue, nextStep, overdue, relevantRequest, renewalDue, requestStatus, worklist } from "../lib/worklist.js";
+import { draftAppeal, enclosures, isRejected, notEnclosed } from "../lib/appeal.js";
+import { appealBy, authOf, inLevel, decisionDue, nextStep, overdue, ownedBy, plannedFor, relevantRequest, renewalDue, requestStatus, worklist } from "../lib/worklist.js";
 import { guideStep } from "../lib/guide.js";
 import { PATIENTS } from "../data/patients.js";
 import { historyOf } from "../lib/history.js";
@@ -89,12 +89,44 @@ describe("denials and appeals", () => {
   const s = initialState();
   it("never count the rejected criterion as met", () => {
     Object.values(s.cases).filter((c) => ["DENIED", "APPEAL"].includes(c.fsm)).forEach((c) => {
-      expect(metCount(c), c.id).toBe(3);
+      expect(metCount(c), c.id).toBe(c.criteria.length - 1);
       expect(c.criteria.filter((k) => isRejected(c, k)).length, c.id).toBe(1);
     });
   });
-  it("have a requirement to point to and an argument, for every request", () => {
-    Object.values(REQUESTS).filter((r) => r.denial).forEach((r) => expect([r.rejects, !!r.argue], r.id).toEqual([expect.stringMatching(/^c[1-3]$/), true]));
+  /* Every request that can be denied in the demo: sent ones, renewals of approvals, and one started from a medication. */
+  const denied = () => {
+    const started = run(s, { type: "REPLY", id: "FAX-108" }, { type: "BIND", id: REPLIES["FAX-108"].item.id }, { type: "START_PA", id: "med-briggs-metoprolol-succinate-50-mg" });
+    return Object.keys(started.cases).filter((id) => started.cases[id].fsm !== "APPROVED" || !started.cases[id].service).map((id) => {
+      const at = started.cases[id].fsm === "APPROVED" ? run(started, { type: "RENEW", caseId: id }) : started;
+      const pending = { ...at, cases: { ...at.cases, [id]: { ...at.cases[id], fsm: "PENDING_PAYER" } } };
+      return [id, run(pending, { type: "MOVE", caseId: id, to: "DENIED", role: "x", action: "x" })];
+    });
+  };
+  it("point to one requirement with proof on file, for every request", () => {
+    denied().forEach(([id, n]) => {
+      const cs = n.cases[id];
+      const c = cs.criteria.find((k) => isRejected(cs, k));
+      expect([!!cs.denied, !!c && c.ev.length > 0], id).toEqual([true, true]);
+      expect(cs.criteria.length, id).toBe(cs.adds ? 5 : 4);
+    });
+  });
+  it("draft a letter that encloses every record it cites, for every request", () => {
+    denied().forEach(([id, n]) => {
+      const cs = run(n, { type: "START_APPEAL", caseId: id }).cases[id];
+      const { appeal } = cs;
+      expect(appeal.cites.length, id).toBe((cs.cites || []).length);
+      appeal.cites.forEach((c) => expect(appeal.letter, id).toContain(c.words));
+      expect(notEnclosed(appeal), id).toEqual([]);
+      const proof = appeal.enc.map((k) => n.records[k]);
+      const days = proof.flatMap((r) => [r.date, ...(r.fills || []).map((x) => x[0])]).filter(Boolean).map(niceDay);
+      (cs.argue.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/g) || []).forEach((d) => expect(days.includes(d) || proof.some((r) => (r.note || "").includes(d.split(",")[0])), `${id} ${d}`).toBe(true));
+      if (appeal.cites.length) expect(notEnclosed({ ...appeal, enc: [] }).length, id).toBe(appeal.cites.length);
+    });
+  });
+  it("can add a requirement the payer did not ask for before", () => {
+    const cs = s.cases["pa-aimovig"];
+    expect(cs.criteria[4]).toMatchObject({ added: true, title: "Step therapy: second preventive" });
+    expect([metCount(cs), cs.criteria.length]).toEqual([4, 5]);
   });
   it("offer proof of the rejected criterion first, then what is new", () => {
     const list = enclosures(s.records, s.cases["pa-symbicort"]);
@@ -117,6 +149,10 @@ describe("following up with the payer", () => {
     expect(nextStep(n, n.cases[id], BASE)).toEqual({ level: "wait", text: "Decision expected Dec 10, 2026" });
     expect(run(s, call({ note: " " }))).toBe(s);
     expect(run(s, call({ next: "2026-12-01" }))).toBe(s);
+  });
+  it("gives a Medicare drug plan 72 hours, or 24 if expedited", () => {
+    const go = (...first) => { const n = run(s, ...first, { type: "MOVE", caseId: "pa-jardiance", to: "SUBMITTED", role: "x", action: "x" }); return decisionDue(n, n.cases["pa-jardiance"]); };
+    expect([go(), go({ type: "PRIORITY", caseId: "pa-jardiance", to: "expedited" })]).toEqual(["2026-12-11", "2026-12-09"]);
   });
   it("gives an appeal 30 days", () => expect(decisionDue(s, s.cases["pa-humira"])).toBe("2027-01-02"));
   it("assigns only to people on the team", () => {
@@ -283,16 +319,29 @@ describe("the specialist's work", () => {
     expect(levels).toEqual({
       "pa-mounjaro": "work", "pa-tretinoin": "done", "pa-repatha": "urgent", "pa-ozempic": "done", "pa-jardiance": "ready", "pa-symbicort": "work",
       "pa-nurtec": "wait", "pa-aimovig": "work", "pa-eliquis": "work", "pa-humira": "wait", "pa-mri-wrist": "ready",
-      "pa-infliximab": "work", "pa-ct-abdomen": "done", "pa-knee": "wait", "pa-mri-knee": "done",
+      "pa-infliximab": "work", "pa-ct-abdomen": "done", "pa-knee": "work", "pa-mri-knee": "done",
     });
   });
   it("lists every request by priority, each with its next step", () => {
     const list = worklist(s, BASE);
-    expect(list.map((w) => w.cs.id).slice(0, 5)).toEqual(["pa-repatha", "pa-jardiance", "pa-mri-wrist", "pa-infliximab", "pa-mounjaro"]);
+    expect(list.map((w) => w.cs.id).slice(0, 5)).toEqual(["pa-repatha", "pa-mri-wrist", "pa-jardiance", "pa-infliximab", "pa-knee"]);
     expect(list.length).toBe(Object.keys(s.cases).length);
     expect(list.every((w) => w.text && w.how)).toBe(true);
-    const n = run(s, { type: "PRIORITY", caseId: "pa-mri-wrist", to: "expedited" });
-    expect(worklist(n, BASE)[1].cs.id).toBe("pa-mri-wrist");
+  });
+  it("moves up a request whose surgery is close, and asks for the signature once a day", () => {
+    const { records } = s;
+    expect(plannedFor(s, s.cases["pa-knee"], BASE)).toMatchObject({ text: "Surgery Dec 18, 2026", soon: true });
+    expect(plannedFor(s, s.cases["pa-ct-abdomen"], BASE)).toBeNull();
+    expect(next(s, "pa-knee").text).toBe("Remind Dr. Whitfield to sign");
+    const n = run(s, { type: "REMIND", caseId: "pa-knee" });
+    expect(next(n, "pa-knee").level).toBe("wait");
+    expect(run(n, { type: "REMIND", caseId: "pa-knee" })).toBe(n);
+    const id = s.cases["pa-knee"].med;
+    expect(plannedFor({ ...s, records: { ...records, [id]: { ...records[id], planned: "2027-03-01" } } }, s.cases["pa-knee"], BASE).soon).toBe(false);
+  });
+  it("can be narrowed to one owner", () => {
+    expect(worklist(ownedBy(s, "Nina Flores"), BASE).map((w) => w.cs.id)).toEqual(["pa-knee", "pa-mri-knee"]);
+    expect(ownedBy(s, "all")).toBe(s);
   });
   it("shows one color and label for each level", () => {
     const status = (n, id) => requestStatus(n, n.cases[id], BASE);

@@ -115,9 +115,9 @@ function Match({ item, request }) {
 }
 
 function Workbench({ item, page, width }) {
-  const { t, s, act, now, closeDoc, sendToPa, simulateReply, ai, busy, resizeSide, openRecord, backToRequest, flashCls } = useApp();
+  const { t, s, act, now, closeDoc, sendToPa, simulateReply, ai, busy, resizeSide, openRecord, backToRequest, flashCls, comparing } = useApp();
   const [json, setJson] = useState(false);
-  const wide = width >= 500;
+  const wide = width >= 500 && !comparing;
   const person = patientNamed(s.records, item.who);
   const unclear = item.fields.some((f) => f.v.includes("?") || !f.v.trim());
   const block = item.binds ? bindBlocker(s, item, now()) : null;
@@ -134,11 +134,11 @@ function Workbench({ item, page, width }) {
           <div className="truncate" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{item.who}, {item.id}</div>
         </div>
         <button type="button" aria-pressed={!!item.mine} onClick={() => act.send({ type: "CLAIM", id: item.id })} className="ac-press inline-flex items-center gap-1 rounded font-medium shrink-0" style={{ fontSize: 13, minHeight: 32, padding: "0 8px", color: t.accent, backgroundColor: item.mine ? t.accentBg : "transparent" }}>{item.mine ? <Check size={13} /> : <User size={13} />}{item.mine ? "Assigned to you" : "Assign to me"}</button>
-        {resizeSide && <IconBtn icon={wide ? Minimize2 : Maximize2} label={wide ? "Make narrower" : "Make wider"} onClick={() => resizeSide("left", wide ? 31 : 38, !wide)} />}
+        {resizeSide && !comparing && <IconBtn icon={wide ? Minimize2 : Maximize2} label={wide ? "Make narrower" : "Make wider"} onClick={() => resizeSide("left", wide ? 31 : 38, !wide)} />}
       </div>
       <div className="ac-scroll flex-1" style={{ padding: 12 }}>
         <div className="grid gap-4" style={{ gridTemplateColumns: wide ? "minmax(0, 1.2fr) minmax(0, 1fr)" : "minmax(0, 1fr)" }}>
-          {item.pages ? <DocViewer key={item.id} item={item} start={page} /> : <VoicePlayer item={item} transcript />}
+          {item.pages ? <DocViewer key={item.id} item={item} start={page} focus={comparing} /> : <VoicePlayer item={item} transcript />}
           <div>
             <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
               <h3 className="font-semibold" style={{ fontSize: 14, color: t.text }}>Extracted data</h3>

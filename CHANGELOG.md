@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+
+- Made for hospital prior authorization specialists: outside records, lab and cardiology faxes, payer questions and patient calls replace pharmacy-side items.
+- Each patient row shows the next step, and the list filters by Needs action, With payer and Approved.
+- Payer questions are answered from Faxes, and determination letters are filed to the request.
+- Approvals show their number and dates, notify the pharmacy and the patient, and can be renewed.
+- Denials show the appeal deadline and offer a peer-to-peer review.
+- Imaging orders have their own records and prior authorizations. Reviews can be standard or expedited.
+
 ## 1.6.0 (2026-12-25)
 
 - Faxes and Prior authorization work as one flow: a sent request opens in Faxes, the reply arrives there, and attaching it returns to the request with the document on its criterion

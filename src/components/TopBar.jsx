@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Compass, History, Info, RotateCcw, Stethoscope } from "lucide-react";
 import { useApp } from "../context.js";
+import { HOSPITAL } from "../data/fixtures.js";
 import { tone } from "../lib/labels.js";
 import { BarTheme, Btn, IconBtn } from "./ui.jsx";
 
@@ -29,10 +30,11 @@ function Bar({ width, onReset }) {
     <header className="shrink-0 relative flex items-center" style={{ height: 48, padding: roomy ? "0 16px" : "0 8px 0 12px", gap: roomy ? 12 : 4, color: t.text, backgroundColor: t.panel, zIndex: 30 }}>
       <svg width="24" height="24" viewBox="0 0 28 28" className="shrink-0" role="img" aria-label="AuthCare"><rect width="28" height="28" rx="7" fill={t.accent} /><path d="M7 14.5l4.5 4.5L21 9" fill="none" stroke={t.accentInk} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
       {width >= 520 && <span className="font-bold" style={{ fontSize: 15, letterSpacing: "-.01em" }}>AuthCare</span>}
+      {width >= 1120 && <span className="whitespace-nowrap" style={{ fontSize: 12, color: t.text2 }}>{HOSPITAL}, Prior Authorization</span>}
       <DemoChip />
       <div className="flex items-center ml-auto" style={{ gap: 4 }}>
         {!guide && action(Compass, "Show guide", () => setGuide(true))}
-        {action(Stethoscope, "Prescriber review", () => setModal(true))}
+        {action(Stethoscope, "Provider review", () => setModal(true))}
         {action(History, "Audit log", () => setAuditOpen(true))}
         {action(RotateCcw, "Reset demo", onReset)}
       </div>

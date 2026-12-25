@@ -5,7 +5,8 @@ import { Ctx } from "./context.js";
 import { BASE } from "./lib/time.js";
 import { MAIN } from "./data/requests.js";
 import { REPLIES } from "./data/fixtures.js";
-import { TYPES, coverageOf, orderOf, relevantRequest, requestFor, titleOf } from "./lib/records.js";
+import { TYPES, coverageOf, orderOf, requestFor, titleOf } from "./lib/records.js";
+import { relevantRequest } from "./lib/worklist.js";
 import { patientBundle } from "./lib/fhir.js";
 import { loadDemo, saveDemo } from "./lib/storage.js";
 import { initialState, isDone, bindBlocker, reducer } from "./state/reducer.js";
@@ -40,6 +41,8 @@ export default function Workspace({ onReset, wasReset }) {
   /* Opened items and forms, the last one on top. Back closes the top one. */
   const [pages, setPages] = useState([]);
   const [term, setTerm] = useState("");
+  /* Which patients the list shows, by what their requests need. */
+  const [work, setWork] = useState("all");
   const [ai, setAi] = useState(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState({ key: null, n: 0 });
@@ -144,7 +147,7 @@ export default function Workspace({ onReset, wasReset }) {
   const closeDoc = () => { const id = bench.id; setBench(null); pulse(`q:${id}`); };
   const toTop = () => [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
   /* Opening a patient brings up their own prior authorizations, the most relevant one first. */
-  const openPatient = (id, request = relevantRequest(s.cases, id)) => {
+  const openPatient = (id, request = relevantRequest(s, id, now())) => {
     setRecord(false);
     setPages([]);
     setTerm("");
@@ -165,12 +168,12 @@ export default function Workspace({ onReset, wasReset }) {
   const backToRequest = (id) => { openRequest(id); goTo("pa"); };
   const openHistory = (tab) => { setTerm(""); setPages([]); setHostTab(tab); setRecord(true); };
   const showPage = (page) => { setTerm(""); setPages((l) => [...l, page]); if (narrow) setView("host"); };
-  /* Any record opens in the middle. A requested medication also brings up its prior authorization. */
+  /* Any record opens in the middle. A requested order also brings up its prior authorization. */
   const openRecord = (id) => {
     const rec = s.records[id];
     if (!rec || rec.removed) { toast("This record was removed"); return; }
     if (rec.pid !== patientId) openPatient(rec.pid);
-    const mine = rec.type === "med" && requestFor(s.cases, id);
+    const mine = requestFor(s.cases, id);
     if (mine) { setRequestId(mine.id); if (!narrow) reveal("pa"); }
     const top = pages[pages.length - 1];
     if (rec.pid === patientId && top && top.id === id && !top.form) { if (narrow) setView("host"); return; }
@@ -242,8 +245,8 @@ export default function Workspace({ onReset, wasReset }) {
   };
   const submitPa = () => {
     const id = requestId;
-    runAi("pa", [mode === "p1" ? "Sending to clearinghouse..." : "Sending to payer...", "Request accepted"], 1200, () => {
-      send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "Submitted via clearinghouse" : "Submitted directly to payer" });
+    runAi("pa", [mode === "p1" ? "Sending to the ePA portal..." : "Sending to payer...", "Request accepted"], 1200, () => {
+      send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "Submitted through ePA portal" : "Submitted directly to payer" });
       later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Received by payer" }), 1300);
     });
   };
@@ -253,10 +256,13 @@ export default function Workspace({ onReset, wasReset }) {
   };
   const act = {
     send,
-    refill: (med) => { send({ type: "REFILL", id: med.id }); toast(`${med.name}: refill recorded`, undoTo(med)); },
+    refill: (med) => { send({ type: "REFILL", id: med.id }); toast(`${med.name}: refill sent to pharmacy`, undoTo(med)); },
     setStatus: (rec, status) => { send({ type: "SAVE", record: { ...rec, status } }); toast(`${titleOf(rec)}: ${status.toLowerCase()}`, undoTo(rec)); },
     remove: (rec) => { send({ type: "REMOVE", id: rec.id }); back(); toast(`${titleOf(rec)} removed`, () => send({ type: "RESTORE", id: rec.id })); },
     startPa: (med) => { send({ type: "START_PA", id: med.id }); setRequestId(`pa-${med.id}`); reveal("pa"); toast("Prior authorization started from chart data"); },
+    notify: (id, who) => { send({ type: "NOTIFY", caseId: id, who }); toast({ pharmacy: "Approval sent to the pharmacy", scheduling: "Released to scheduling", patient: "Patient notified by portal message" }[who]); },
+    renew: (id) => { send({ type: "RENEW", caseId: id }); toTop(); toast("Renewal started from chart data"); },
+    respond: (item) => { send({ type: "RESPOND", id: item.id }); setBench(null); backToRequest(item.asks); toast("Requested records sent to the payer"); },
     split: (id) => { send({ type: "SPLIT", id }); setBench(null); pulse(`q:${id}-A`); },
     verify: (id) => { send({ type: "VERIFY", id }); },
     resolve: (id) => { send({ type: "RESOLVE", id }); },
@@ -269,7 +275,7 @@ export default function Workspace({ onReset, wasReset }) {
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
-    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion, goToFax, backToRequest, attached, pulse,
+    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, work, setWork, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion, goToFax, backToRequest, attached, pulse,
     sendToPa, requestLab, simulateReply, submitPa, act, setModal: openModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
 

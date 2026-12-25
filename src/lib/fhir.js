@@ -4,7 +4,9 @@ import { isDone } from "../state/reducer.js";
 
 const ICD = "http://hl7.org/fhir/sid/icd-10-cm";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
+const CPT = "http://www.ama-assn.org/go/cpt";
 const drugOf = (o) => {
+  if (o.cpt) return { text: o.name, coding: [{ system: CPT, code: o.cpt }] };
   const coding = [o.rxnorm && { system: RXNORM, code: o.rxnorm }, o.ndc && { system: "http://hl7.org/fhir/sid/ndc", code: o.ndc }].filter(Boolean);
   return { text: o.name, ...(coding.length && { coding }) };
 };
@@ -29,8 +31,12 @@ export function recordToFhir(r, records) {
       ...(r.written && { authoredOn: r.written }), ...(records[r.reason] && { reasonReference: [{ reference: `Condition/${r.reason}`, display: records[r.reason].name }] }), dosageInstruction: [{ text: r.sig }],
       ...(r.qty && { note: [{ text: `Quantity: ${r.qty}` }] }),
     };
+    case "service": return {
+      resourceType: "ServiceRequest", id: r.id, status: { Active: "active", Completed: "completed" }[r.status] || "revoked", intent: "order", code: drugOf({ name: r.name, cpt: r.code }), subject,
+      ...(r.written && { authoredOn: r.written }), ...(records[r.reason] && { reasonReference: [{ reference: `Condition/${r.reason}`, display: records[r.reason].name }] }), ...(r.site && { locationCode: [{ text: r.site }] }),
+    };
     case "test": return {
-      resourceType: "Observation", id: r.id, status: "final", category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" }] }],
+      resourceType: "Observation", id: r.id, status: "final", category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: /x-ray|mri|\bct\b|ultrasound/i.test(r.name) ? "imaging" : "laboratory" }] }],
       code: { text: r.name, ...(/^hba1c$/i.test(r.name) && { coding: [{ system: "http://loinc.org", code: "4548-4", display: "HbA1c" }] }) }, subject, effectiveDateTime: r.date,
       ...(quantity ? { valueQuantity: { value: Number(quantity[1]), unit: quantity[2] } } : { valueString: r.value }), interpretation: [{ text: r.flag }],
     };
@@ -68,7 +74,7 @@ export function buildFhir(c, coverage, req, cs, records) {
     resourceType: "Claim", status: "active", type: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/claim-type", code: "professional" }] },
     use: "preauthorization", patient: { reference: pid }, created: isoDay(cs.history[0][1]), insurer: { display: plan.name },
     provider: { display: PRESCRIBER.name, identifier: { system: "http://hl7.org/fhir/sid/us-npi", value: PRESCRIBER.npi } },
-    priority: { coding: [{ code: "normal" }] },
+    priority: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/processpriority", code: cs.priority === "expedited" ? "stat" : "normal" }] },
     ...(dx && { diagnosis: [{ sequence: 1, diagnosisReference: { reference: "Condition/dx" } }] }),
     supportingInfo: info.map(([text, reference], i) => ({ sequence: i + 1, category: { text }, valueReference: { reference } })),
     insurance: [{ sequence: 1, focal: true, coverage: { display: `${plan.name} • ${plan.grp}` } }],
@@ -76,7 +82,7 @@ export function buildFhir(c, coverage, req, cs, records) {
   };
   const sent = ["SUBMITTED", "PENDING_PAYER", "APPROVED", "DENIED", "APPEAL"].includes(cs.fsm);
   const response = { resourceType: "ClaimResponse", status: "active", use: "preauthorization", patient: { reference: pid }, created: isoDay(cs.history[cs.history.length - 1][1]), insurer: { display: plan.name } };
-  if (cs.fsm === "APPROVED") Object.assign(response, { outcome: "complete", disposition: "Certified in total", preAuthRef: req.ref });
+  if (cs.fsm === "APPROVED") Object.assign(response, { outcome: "complete", disposition: "Certified in total", preAuthRef: req.authNo });
   else if (cs.fsm === "DENIED" || cs.fsm === "APPEAL") Object.assign(response, { outcome: "complete", disposition: `Not certified: ${cs.denied}` });
   else Object.assign(response, { outcome: "queued", disposition: "Pended for payer review" });
   return {

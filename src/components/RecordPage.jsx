@@ -4,17 +4,17 @@ import { code } from "../theme.js";
 import { useApp } from "../context.js";
 import { clockTime, isoDay, niceDay } from "../lib/time.js";
 import { FSM_TONE, human } from "../lib/labels.js";
-import { TYPES, detailOf, orderOf, recordsOf, requestFor, requestsOf, testsNamed, titleOf } from "../lib/records.js";
+import { TYPES, canRequest, detailOf, orderOf, recordsOf, requestFor, requestsOf, testsNamed, titleOf } from "../lib/records.js";
 import { patientBundle, recordToFhir } from "../lib/fhir.js";
 import { refillBlocker, removalBlocker } from "../state/reducer.js";
 import { Btn, Status } from "./ui.jsx";
 
 /* The one status shown beside a record. A requested medication takes it from its request. */
 export function statusOf(r, cases) {
-  const cs = r.type === "med" && r.status === "Active" && requestFor(cases, r.id);
+  const cs = canRequest(r) && r.status === "Active" && requestFor(cases, r.id);
   if (cs) return [FSM_TONE[cs.fsm], human(cs.fsm)];
   switch (r.type) {
-    case "med": case "condition": case "coverage": return [r.status === "Active" ? "ok" : "plain", r.status];
+    case "med": case "service": case "condition": case "coverage": return [r.status === "Active" ? "ok" : "plain", r.status];
     case "test": return [r.flag === "Abnormal" ? "gap" : "ok", r.flag];
     case "allergy": return [r.severity === "Severe" ? "gap" : "plain", r.severity];
     default: return null;
@@ -61,11 +61,11 @@ function linksOf(r, { records, cases, queue }, go) {
   const rec = (x) => x && !x.removed && { key: x.id, title: titleOf(x), sub: TYPES[x.type].one, open: () => go.openRecord(x.id) };
   const pa = (cs, sub) => ({ key: cs.id, title: `${orderOf(records, cs).brief} prior authorization`, sub, status: [FSM_TONE[cs.fsm], human(cs.fsm)], open: () => go.openRequest(cs.id) });
   const out = [];
-  if (r.type === "med") {
+  if (canRequest(r)) {
     const cs = requestFor(cases, r.id);
-    out.push(cs && pa(cs, "For this medication"), rec(records[r.reason]));
+    out.push(cs && pa(cs, "For this order"), rec(records[r.reason]));
   }
-  if (r.type === "condition") recordsOf(records, r.pid, "med").filter((m) => m.reason === r.id).forEach((m) => out.push(rec(m)));
+  if (r.type === "condition") [...recordsOf(records, r.pid, "med"), ...recordsOf(records, r.pid, "service")].filter((m) => m.reason === r.id).forEach((m) => out.push(rec(m)));
   if (r.type === "test") testsNamed(records, r.pid, r.name).filter((x) => x.id !== r.id).forEach((x) => out.push({ ...rec(x), title: `${x.name} ${x.value}`, sub: `Prior result, ${niceDay(x.date)}` }));
   if (r.type === "visit") {
     recordsOf(records, r.pid, "med").filter((m) => m.written === r.date).forEach((m) => out.push({ ...rec(m), sub: "Prescribed at this encounter" }));
@@ -74,7 +74,7 @@ function linksOf(r, { records, cases, queue }, go) {
   if (r.type === "coverage") requestsOf(cases, r.pid).forEach((cs) => out.push(pa(cs, "Submitted to this payer")));
   else Object.values(cases).filter((cs) => cs.med !== r.id).forEach((cs) => cs.criteria.filter((c) => c.rec === r.id).slice(0, 1).forEach((c) => out.push(pa(cs, `Supports criterion: ${c.title}`))));
   if (r.type === "patient") ["coverage", "allergy", "condition"].forEach((k) => recordsOf(records, r.id, k).forEach((x) => out.push(rec(x))));
-  queue.filter((q) => q.id === r.fax || q.refill === r.id).forEach((q) => out.push({ key: q.id, title: q.title, sub: q.channel === "VOICEMAIL" ? "Voicemail" : "Fax", open: () => go.openDoc(q.id, 1) }));
+  queue.filter((q) => q.id === r.fax).forEach((q) => out.push({ key: q.id, title: q.title, sub: "Fax", open: () => go.openDoc(q.id, 1) }));
   return out.filter(Boolean);
 }
 
@@ -94,16 +94,16 @@ export function DataView({ data, name }) {
 
 function Actions({ r }) {
   const { s, now, act, openForm, openRequest } = useApp();
-  const cs = r.type === "med" && requestFor(s.cases, r.id);
+  const cs = canRequest(r) && requestFor(s.cases, r.id);
   const noFill = r.type === "med" && refillBlocker(s, r, now());
-  const flip = { med: ["Discontinued", "Discontinue"], condition: ["Resolved", "Mark resolved"], coverage: ["Inactive", "Mark inactive"] }[r.type];
+  const flip = { med: ["Discontinued", "Discontinue"], service: ["Completed", "Mark completed"], condition: ["Resolved", "Mark resolved"], coverage: ["Inactive", "Mark inactive"] }[r.type];
   const on = r.status === "Active";
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {r.type === "med" && on && <Btn kind={cs ? "secondary" : "primary"} icon={RefreshCw} disabled={!!noFill} onClick={() => act.refill(r)}>{r.fills.length ? "Record refill" : "Record first fill"}</Btn>}
+        {r.type === "med" && on && <Btn kind={cs ? "secondary" : "primary"} icon={RefreshCw} disabled={!!noFill} onClick={() => act.refill(r)}>{r.fills.length || (r.sent || []).length ? "Send refill to pharmacy" : "Send to pharmacy"}</Btn>}
         {cs && <Btn kind="primary" icon={ClipboardCheck} onClick={() => openRequest(cs.id)}>Open prior authorization</Btn>}
-        {r.type === "med" && !cs && on && <Btn icon={ClipboardCheck} onClick={() => act.startPa(r)}>Start prior authorization</Btn>}
+        {canRequest(r) && !cs && on && <Btn icon={ClipboardCheck} onClick={() => act.startPa(r)}>Start prior authorization</Btn>}
         {r.type === "test" && <Btn kind="primary" icon={Plus} onClick={() => openForm("test", { preset: { name: r.name } })}>Add new result</Btn>}
         <Btn icon={Pencil} onClick={() => openForm(r.type, { id: r.id })}>Edit</Btn>
         {flip && <Btn icon={on ? Ban : RotateCcw} onClick={() => act.setStatus(r, on ? flip[0] : "Active")}>{on ? flip[1] : "Reactivate"}</Btn>}
@@ -148,6 +148,7 @@ export default function RecordPage({ id }) {
           {facts.map(([k, v]) => <React.Fragment key={k}><dt style={{ color: t.text2 }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd></React.Fragment>)}
         </dl>
         {links.length > 0 && <Section title="Related records">{links.map((l) => <Row key={l.key} title={l.title} sub={l.sub} status={l.status} onClick={l.open} />)}</Section>}
+        {r.type === "med" && (r.sent || []).length > 0 && <Section title="Sent to pharmacy">{r.sent.map((d) => <p key={d} style={{ margin: 0, padding: "6px 12px", fontSize: 12, lineHeight: "18px" }}>{niceDay(d)}</p>)}</Section>}
         {r.type === "med" && r.fills.length > 0 && <Section title="Fill history">{r.fills.map(([d, n]) => <div key={d} className="flex items-center gap-3" style={{ padding: "6px 12px", fontSize: 12, lineHeight: "18px" }}><span className="flex-1">{niceDay(d)}</span><span style={{ color: t.text2 }}>{n}-day supply</span></div>)}</Section>}
         {changes.length > 0 && <Section title="Change history">{changes.map((e) => <div key={e.seq} className="flex flex-wrap gap-x-3" style={{ padding: "6px 12px", fontSize: 12, lineHeight: "18px" }}><span className="flex-1">{e.action}</span><span style={{ color: t.text2 }}>{niceDay(isoDay(e.at)).split(",")[0]}, {clockTime(e.at)}</span></div>)}</Section>}
         <div>

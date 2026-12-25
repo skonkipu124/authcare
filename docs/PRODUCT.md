@@ -2,30 +2,36 @@
 
 ## Problem
 
-A prior authorization often stalls on one missing document. Staff find the gap by comparing a payer's rules with faxes, claims history and the chart, then chase the clinic by phone or fax. The prescriber is pulled in more than once, often for facts already on file.
+A prior authorization often stalls on one missing document. Staff find the gap by comparing a payer's rules with faxes, claims history and the chart, then chase outside offices by phone or fax. The provider is pulled in more than once, often for facts already on file.
 
 ## Users
 
-- **Pharmacy or clinic staff** triage incoming documents and assemble the request.
-- **Prescribers** review the evidence and attest to the clinical rationale.
+- **Prior authorization specialists** at a hospital are the main users. They work across many patients: gathering evidence, submitting, answering payers, appealing and renewing.
+- **Ordering providers** review the evidence and attest to the clinical rationale.
+
+Published job descriptions shaped the scope: collecting clinical documentation, expedited reviews, peer-to-peer reviews, appeals, telling patients about status, and covering imaging and procedures as well as medications ([Cook County Health](https://cookcountyhealth.org/wp-content/uploads/9983-PriorAuthorizationSpecialist-Finance-RevenueCycle-1.12.2024-public.pdf), [UW Health](https://www.uwhealth.org/files-directory/position-descriptions/billing-insurance-medical.coding/clinical.authorization.spec.440033.pdf), [CMICH](https://careers-cmich.icims.com/jobs/1632/medication-prior-authorization-specialist/job)).
 
 ## What AuthCare does
 
 The patient list is the main software, and it opens with both side panels closed.
 
-- **Faxes** is the office fax machine, so it is the same whichever patient is open. It holds what came in and what was sent, plus voicemail and email. It is grouped by importance: urgent, needs review, awaiting reply and completed. Faxes that are hard to read wait until a person checks them.
-- **Patients** finds a patient, medication or result, and opens a patient to an overview. Everything shown is a record that opens, with its details, its connected records and its changes. Staff can add, edit and remove records, record refills and undo. **View patient history** leads to the full record.
-- **Prior authorization** follows the open patient. It works as one flow with Faxes: sending a request opens the sent fax, the reply arrives there, and attaching it returns to the request with the document on the criterion it supports. It opens on the request that needs work, with a tab for each medication that needs approval. It checks the payer's criteria against the evidence, links each match to its source, and offers the next action for each gap. A request can start from any medication. Until a request is sent, it follows the chart: entering a result can complete a requirement, and removing one reopens it. A sent request does not change.
+- **Faxes** is the team's fax machine, so it is the same whichever patient is open. It holds what came in and what was sent, plus voicemail and email. It is grouped by importance: urgent, needs review, awaiting reply and completed. Faxes that are hard to read wait until a person checks them.
+- **Patients** finds a patient, medication or result, and opens a patient to an overview. Everything shown is a record that opens, with its details, its connected records and its changes. Staff can add, edit and remove records, send refills to the pharmacy and undo. **View patient history** leads to the full record.
+- **Prior authorization** follows the open patient. It works as one flow with Faxes: sending a request opens the sent fax, the reply arrives there, and attaching it returns to the request with the document on the criterion it supports. It opens on the request that needs work, with a tab for each medication or imaging order that needs approval. It checks the payer's criteria against the evidence, links each match to its source, and offers the next action for each gap. A request can start from any medication. Until a request is sent, it follows the chart: entering a result can complete a requirement, and removing one reopens it. A sent request does not change.
+
+**What to work on next.** Each patient row shows the next step on the request that matters most, and the list filters by Needs action, With payer and Approved.
+
+**After a decision.** The payer's letter is filed to the request. An approval shows its number and dates, and is closed by notifying the pharmacy (or releasing an imaging order to scheduling) and the patient. Medication approvals ending within 60 days ask for a renewal. A denial shows the appeal deadline and offers a peer-to-peer review or an appeal. Deadlines use 180 days ([healthcare.gov](https://www.healthcare.gov/appeal-insurance-company-decision/internal-appeals)), or 65 for a Medicare drug plan ([CMS](https://cms.gov/medicare/appeals-grievances/prescription-drug/redetermination-part-d-plan-sponsor)). Approval lengths (365 days for medications, 90 for imaging) and the 60-day reminder are demo values; the payer's letter sets the real ones.
 
 The interface uses the terms clinicians see in medical records software: sig, indication, problems, results, encounters, payer criteria, step therapy and attestation. "None documented" is used for allergies, because "no known allergies" is a clinical statement someone has to make.
 
-The demo shows two integration phases with the same interface: working through an existing clearinghouse by access key (**Clearinghouse**), and calling a payer directly through a FHIR prior authorization API (**Direct to payer**).
+The demo shows two integration phases with the same interface: working through an existing electronic prior authorization portal by request key (**ePA portal**), and calling a payer directly through a FHIR prior authorization API (**Direct to payer**).
 
 ## Rules the product keeps
 
-1. AuthCare never makes a clinical decision and never signs for a prescriber.
+1. AuthCare never makes a clinical decision and never signs for a provider.
 2. A request cannot be submitted until all criteria are met.
-3. The prescriber is asked once, after the administrative evidence is complete.
+3. The provider is asked once, after the administrative evidence is complete.
 4. Extractions below 0.80 confidence need staff verification before they count as evidence.
 5. A lab must belong to the right patient and be no more than 90 days old.
 6. The audit log is append-only.
@@ -34,7 +40,7 @@ Rules 1, 2, 4, 5 and 6 are covered by the unit tests, and rule 3 by a browser te
 
 ## Demo case
 
-Maya Alvarez is a synthetic patient with type 2 diabetes, treated with metformin. Her prescriber orders Mounjaro at the 2.5 mg weekly starting dose. The plan rejects the claim because her last HbA1c is 177 days old. Seven more synthetic patients show the other stages: waiting for records, ready to submit, pending payer review, approved, denied and in appeal. Hannah Lee has no medication that needs approval.
+Maya Alvarez is a synthetic patient with type 2 diabetes, treated with metformin. Her provider orders Mounjaro at the 2.5 mg weekly starting dose. The plan requires prior authorization, and it stalls because her last HbA1c is 177 days old. Seven more synthetic patients show the other stages: waiting for records, ready to submit, pending payer review, approved, denied and in appeal. Hannah Lee has no medication that needs approval.
 
 | Item | Code |
 |---|---|

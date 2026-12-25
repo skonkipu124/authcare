@@ -21,7 +21,7 @@ export default function PrescriberModal() {
   const fact = (c) => c.fact || (c.ev[0] || {}).label;
   return (
     <div className="ac-fade absolute inset-0 flex items-center justify-center" style={{ zIndex: 50, padding: 16, backgroundColor: t.scrim }} onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Prescriber review and signature" className="ac-rise ac-scroll w-full" style={{ borderRadius: 10, maxWidth: 560, maxHeight: "100%", backgroundColor: t.panel, color: t.text, border: `1px solid ${t.border}`, boxShadow: t.shadow, outline: "none" }}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Provider review and signature" className="ac-rise ac-scroll w-full" style={{ borderRadius: 10, maxWidth: 560, maxHeight: "100%", backgroundColor: t.panel, color: t.text, border: `1px solid ${t.border}`, boxShadow: t.shadow, outline: "none" }}>
         <header className="flex items-start gap-3" style={{ padding: "16px 20px 16px", borderBottom: `1px solid ${t.border}` }}>
           <Stethoscope size={20} color={t.accent} className="shrink-0" style={{ marginTop: 4 }} aria-hidden="true" />
           <div className="flex-1 min-w-0"><h2 className="font-bold" style={{ fontSize: 15, lineHeight: "20px" }}>Review and sign</h2><p style={{ margin: "4px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>For {PRESCRIBER.name}. {pc.name}, {req.order.brief}. {req.order.sig}.</p></div>
@@ -43,7 +43,7 @@ export default function PrescriberModal() {
             </div>
           ) : waiting ? (
             <div style={{ paddingLeft: 13, ...bar(t, "gap") }}>
-              <div className="font-semibold" style={{ fontSize: 13, color: t.gap }}>Not ready for prescriber review</div>
+              <div className="font-semibold" style={{ fontSize: 13, color: t.gap }}>Not ready for provider review</div>
               <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: "18px", color: t.text }}>{req.waiting || "Supporting documentation is still outstanding."}</p>
               <Btn kind="primary" icon={ClipboardCheck} onClick={() => goCriterion(cs.criteria.find((c) => !isDone(c)).id)}>Go to open criterion</Btn>
             </div>
@@ -63,7 +63,7 @@ export default function PrescriberModal() {
               </label>
             </div>
           )}
-          <p className="flex gap-2" style={{ margin: 0, fontSize: 11, lineHeight: "16px", color: t.text2 }}><Info size={14} className="shrink-0" style={{ marginTop: 4 }} />Attestation is the prescriber&apos;s decision. AuthCare only fills in verified chart data.</p>
+          <p className="flex gap-2" style={{ margin: 0, fontSize: 11, lineHeight: "16px", color: t.text2 }}><Info size={14} className="shrink-0" style={{ marginTop: 4 }} />Attestation is the provider&apos;s decision. AuthCare only fills in verified chart data.</p>
           {!signed && !waiting && <Btn full kind="primary" icon={PenLine} disabled={!why} onClick={() => act.attest(requestId, why, note.trim())} style={{ padding: "12px 16px", fontSize: 13 }}>Sign and confirm (demo)</Btn>}
         </div>
       </div>

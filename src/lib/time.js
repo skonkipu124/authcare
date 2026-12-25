@@ -10,6 +10,8 @@ export const daysOld = (day, now) => {
   return Number.isNaN(t) ? null : Math.floor((Date.parse(`${isoDay(now)}T00:00:00Z`) - t) / DAY);
 };
 
+export const addDays = (day, n) => isoDay(Date.parse(`${day}T00:00:00Z`) + n * DAY);
+
 export const ageOn = (dob, now) => {
   const today = isoDay(now);
   return Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) - (today.slice(5) < dob.slice(5) ? 1 : 0);

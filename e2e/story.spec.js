@@ -25,11 +25,11 @@ const patient = (page, name) => page.getByRole("list", { name: "Patients" }).get
 const openMaya = (page) => patient(page, "Maya Alvarez").click();
 
 async function attachLab(page) {
-  await button(page, "Request HbA1c from clinic").click();
+  await button(page, "Request HbA1c from lab").click();
   const faxes = panel(page, "Faxes");
-  await faxes.getByRole("button", { name: "Simulate clinic reply" }).click();
+  await faxes.getByRole("button", { name: "Simulate reply" }).click();
   await faxes.getByRole("button", { name: "Attach to prior authorization" }).click();
-  await expect(guide(page)).toContainText("Step 4 of 6");
+  await expect(guide(page)).toContainText("Step 4 of 7");
 }
 
 async function submit(page) {
@@ -37,13 +37,13 @@ async function submit(page) {
   await expect(button(page, /Sign and confirm/)).toBeDisabled();
   await page.getByText("Inadequate glycemic control on maximum").click();
   await button(page, /Sign and confirm/).click();
-  await expect(guide(page)).toContainText("Step 5 of 6");
-  await button(page, "Submit to payer").click();
-  await expect(guide(page)).toContainText("Step 6 of 6");
+  await expect(guide(page)).toContainText("Step 5 of 7");
+  await pa(page).getByRole("button", { name: "Submit to payer" }).click();
+  await expect(guide(page)).toContainText("Step 6 of 7");
 }
 
 test("the guide leads from missing lab to approval", async ({ page }) => {
-  await expect(guide(page)).toContainText("Step 1 of 6");
+  await expect(guide(page)).toContainText("Step 1 of 7");
   await openMaya(page);
   await button(page, "View patient history").click();
   await page.getByRole("tab", { name: "Summary" }).click();
@@ -53,8 +53,13 @@ test("the guide leads from missing lab to approval", async ({ page }) => {
   await expect(lab.first()).toContainText("8.1%");
   await submit(page);
   await button(page, "Approve", { exact: true }).click();
-  await expect(guide(page)).toContainText("Story complete");
+  await expect(guide(page)).toContainText("Step 7 of 7");
   await expect(page.getByText("is approved.")).toBeVisible();
+  await expect(pa(page).getByRole("region", { name: "Authorization" })).toContainText("AUTH-DEMO-2207");
+  await pa(page).getByRole("button", { name: "Notify pharmacy" }).click();
+  await pa(page).getByRole("button", { name: "Notify patient" }).click();
+  await expect(guide(page)).toContainText("Story complete");
+  await expect(pa(page).getByText("Approved and closed")).toBeVisible();
 });
 
 test("a denial can be appealed", async ({ page }) => {
@@ -66,10 +71,10 @@ test("a denial can be appealed", async ({ page }) => {
   await expect(pa(page).getByRole("paragraph").filter({ hasText: /^Appeal started$/ })).toBeVisible();
 });
 
-test("the prescriber is not asked until the lab is current", async ({ page }) => {
+test("the provider is not asked until the lab is current", async ({ page }) => {
   await openMaya(page);
-  await button(page, "Prescriber review").click();
-  await expect(page.getByText("Not ready for prescriber review")).toBeVisible();
+  await button(page, "Provider review").click();
+  await expect(page.getByText("Not ready for provider review")).toBeVisible();
   await expect(button(page, /Sign and confirm/)).toHaveCount(0);
 });
 
@@ -81,7 +86,7 @@ test("sending direct to the insurer brings the data into view", async ({ page })
 
 test("staff must correct a low-confidence fax before verifying it", async ({ page }) => {
   await openFaxes(page);
-  await button(page, /^Open Handwritten Rx/).click();
+  await button(page, /^Open Handwritten record/).click();
   await expect(button(page, "Mark verified")).toBeDisabled();
   await button(page, /Use suggestion/).first().click();
   await button(page, /Use suggestion/).first().click();
@@ -93,10 +98,11 @@ test("faxes are grouped by importance, urgent first", async ({ page }) => {
   await openFaxes(page);
   const groups = panel(page, "Faxes").locator("section[aria-label]");
   await expect(groups).toHaveCount(4);
-  await expect(groups.first()).toContainText("Payer audit notice");
-  await button(page, /^Open Payer audit/).click();
-  await button(page, "Mark complete").click();
-  await button(page, "Back to all faxes").click();
+  await expect(groups.first()).toContainText("Payer request for information");
+  await button(page, /^Open Payer request/).click();
+  await button(page, "Send requested records").click();
+  await expect(pa(page).getByText("For Marcus Chen", { exact: false })).toBeVisible();
+  await openFaxes(page);
   await expect(groups).toHaveCount(3);
 });
 
@@ -106,7 +112,7 @@ test("it starts with a patient list and both side panels closed", async ({ page 
   await expect(button(page, "Open prior authorization")).toBeVisible();
   await button(page, "Open Maya").click();
   await expect(patient(page, "Maya Alvarez")).toHaveAttribute("aria-expanded", "true");
-  await expect(button(page, "Request HbA1c from clinic")).toBeVisible();
+  await expect(button(page, "Request HbA1c from lab")).toBeVisible();
 });
 
 test("prior authorization follows the open patient, and faxes do not", async ({ page }) => {
@@ -116,7 +122,7 @@ test("prior authorization follows the open patient, and faxes do not", async ({ 
   const tabs = pa(page).getByRole("group", { name: "Prior authorizations for Marcus Chen" });
   await expect(tabs.getByRole("button", { name: /Repatha/ })).toHaveAttribute("aria-pressed", "true");
   await tabs.getByRole("button", { name: /Ozempic/ }).click();
-  await expect(pa(page).getByText(/^Approved. Auth no/)).toBeVisible();
+  await expect(pa(page).getByText(/^Approved/).last()).toBeVisible();
   await patient(page, "Priya Nair").click();
   await expect(pa(page).getByText("For Priya Nair", { exact: false })).toBeVisible();
   await page.getByRole("main").getByRole("button", { name: /^Aimovig/ }).click();
@@ -143,7 +149,7 @@ test("a patient can be found and their full history read", async ({ page }) => {
 
 test("a finished packet for another patient can be submitted", async ({ page }) => {
   await patient(page, "Grace Thompson").click();
-  await button(page, "Submit to payer").click();
+  await pa(page).getByRole("button", { name: "Submit to payer" }).click();
   await button(page, "Deny").click();
   await button(page, "Start appeal").click();
   await expect(pa(page).getByRole("paragraph").filter({ hasText: /^Appeal started$/ })).toBeVisible();
@@ -151,11 +157,11 @@ test("a finished packet for another patient can be submitted", async ({ page }) 
 
 test("the arrows open and close each side panel", async ({ page }) => {
   await openFaxes(page);
-  await expect(button(page, /^Open Payer audit/)).toBeVisible();
+  await expect(button(page, /^Open Payer request/)).toBeVisible();
   await button(page, "Open prior authorization").click();
   await expect(pa(page).getByText("No patient selected")).toBeVisible();
   await button(page, "Close faxes").click();
-  await expect(button(page, /^Open Payer audit/)).toBeHidden();
+  await expect(button(page, /^Open Payer request/)).toBeHidden();
   await button(page, "Close prior authorization").click();
   await expect(pa(page).getByText("No patient selected")).toBeHidden();
 });
@@ -171,7 +177,7 @@ test("the app shows one side panel at a time, and the user can open both", async
   await patient(page, "Marcus Chen").click();
   await expect(button(page, "Open faxes")).toBeVisible();
   await button(page, "View patient history").click();
-  await button(page, /Payer audit notice/).click();
+  await button(page, /Payer request for information/).click();
   await expect(closeFaxes).toBeVisible();
   await expect(button(page, "Open prior authorization")).toBeVisible();
   await button(page, "Make wider").click();
@@ -183,25 +189,25 @@ test("the app shows one side panel at a time, and the user can open both", async
 test("a request goes out, comes back and is attached across the two panels", async ({ page }) => {
   const faxes = panel(page, "Faxes");
   await openMaya(page);
-  await button(page, "Request HbA1c from clinic").click();
+  await button(page, "Request HbA1c from lab").click();
   await expect(faxes.getByText("Fax sent and delivered", { exact: false })).toBeVisible();
   await expect(button(page, "Open prior authorization")).toBeVisible();
   await button(page, "Back to prior authorization").click();
   await expect(button(page, "Open faxes")).toBeVisible();
   await expect(pa(page).getByText("Request delivered, awaiting reply")).toBeVisible();
   await button(page, "Open request in Faxes").click();
-  await button(page, "Simulate clinic reply").click();
+  await button(page, "Simulate reply").click();
   await expect(faxes.getByRole("heading", { name: "Lab report: HbA1c" })).toBeVisible();
   await button(page, "Attach to prior authorization").click();
   await expect(button(page, "Open faxes")).toBeVisible();
-  await expect(pa(page).getByRole("button", { name: "Clinic fax" })).toBeVisible();
+  await expect(pa(page).getByRole("button", { name: "Faxed reply" })).toBeVisible();
   await expect(pa(page).getByText("3 of 4 met")).toBeVisible();
 });
 
 test("records requested for another patient return to that patient", async ({ page }) => {
   await openFaxes(page);
   await button(page, /^Open Outside records request/).click();
-  await button(page, "Simulate clinic reply").click();
+  await button(page, "Simulate reply").click();
   await button(page, "Attach to prior authorization").click();
   await expect(pa(page).getByText("For Priya Nair", { exact: false })).toBeVisible();
   await expect(pa(page).getByText("3 of 4 met")).toBeVisible();
@@ -247,10 +253,63 @@ test("the guide can be hidden, shown again, and reset", async ({ page }) => {
   await openMaya(page);
   await attachLab(page);
   await button(page, "Reset demo").click();
-  await expect(guide(page)).toContainText("Step 1 of 6");
+  await expect(guide(page)).toContainText("Step 1 of 7");
 });
 
 const main = (page) => page.getByRole("main");
+const rows = (page) => page.getByRole("list", { name: "Patients" }).getByRole("listitem");
+
+test("the list shows what to work on next", async ({ page }) => {
+  await expect(patient(page, "Maya Alvarez")).toContainText("Missing: Recent HbA1c");
+  await expect(patient(page, "Walter Briggs")).toContainText("Renew by Jan 14, 2027");
+  await button(page, /^With payer/).click();
+  await expect(rows(page)).toHaveCount(1);
+  await patient(page, "Elena Rossi").click();
+  await expect(pa(page).getByRole("button", { name: /^Humira/ }).first()).toHaveAttribute("aria-pressed", "true");
+  await button(page, "All 8").click();
+  await expect(rows(page)).toHaveCount(8);
+});
+
+test("a payer's question is answered from Faxes", async ({ page }) => {
+  await patient(page, "Marcus Chen").click();
+  await button(page, "Respond in Faxes").click();
+  await button(page, "Send requested records").click();
+  await expect(button(page, "Open faxes")).toBeVisible();
+  await expect(button(page, "Respond in Faxes")).toHaveCount(0);
+  await expect(patient(page, "Marcus Chen")).toContainText("Submitted 4 days ago");
+});
+
+test("an approval that ends soon can be renewed", async ({ page }) => {
+  await patient(page, "Walter Briggs").click();
+  await button(page, "Start renewal").click();
+  await expect(pa(page).getByText("3 of 4 met")).toBeVisible();
+  await expect(pa(page).getByText("Current authorization")).toBeVisible();
+  await button(page, "Review and sign").click();
+  await page.getByText("Documented benefit on current therapy").click();
+  await button(page, /Sign and confirm/).click();
+  await expect(pa(page).getByRole("button", { name: "Submit to payer" })).toBeEnabled();
+});
+
+test("a denial can be overturned by a peer-to-peer", async ({ page }) => {
+  await patient(page, "Samuel Ortiz").click();
+  await expect(pa(page).getByText(/Appeal by Jun 2, 2027/)).toBeVisible();
+  await button(page, "Request peer-to-peer").click();
+  await button(page, "Overturned").click();
+  await expect(pa(page).getByRole("button", { name: "Notify pharmacy" })).toBeVisible();
+});
+
+test("an imaging order goes from submission to scheduling", async ({ page }) => {
+  await patient(page, "Elena Rossi").click();
+  await button(page, "Expedited").click();
+  await pa(page).getByRole("button", { name: "Submit to payer" }).click();
+  await button(page, "Approve", { exact: true }).click();
+  await pa(page).getByRole("button", { name: "Release to scheduling" }).click();
+  await pa(page).getByRole("button", { name: "Notify patient" }).click();
+  await expect(pa(page).getByText("Approved and closed")).toBeVisible();
+  await openFaxes(page);
+  await button(page, /^Completed/).click();
+  await expect(button(page, /^Open Approval letter/)).toBeVisible();
+});
 
 test("every medication of every patient opens", async ({ page }) => {
   for (const name of ["Maya Alvarez", "Marcus Chen", "Grace Thompson", "Samuel Ortiz", "Priya Nair", "Elena Rossi", "Walter Briggs", "Hannah Lee"]) {
@@ -285,13 +344,13 @@ test("a result entered by hand completes the request, and survives a reload", as
   await expect(page.getByText("Result is required")).toBeVisible();
   await page.getByLabel("Result", { exact: true }).fill("7.9%");
   await button(page, "Save").click();
-  await expect(guide(page)).toContainText("Step 4 of 6");
+  await expect(guide(page)).toContainText("Step 4 of 7");
   await page.reload();
   await openMaya(page);
-  await expect(guide(page)).toContainText("Step 4 of 6");
+  await expect(guide(page)).toContainText("Step 4 of 7");
   await button(page, "Reset demo").click();
   await openMaya(page);
-  await expect(guide(page)).toContainText("Step 1 of 6");
+  await expect(guide(page)).toContainText("Step 1 of 7");
 });
 
 test("a request can start from a medication that has none", async ({ page }) => {
@@ -302,9 +361,9 @@ test("a request can start from a medication that has none", async ({ page }) => 
   await button(page, "Review and sign").click();
   await page.getByText("Stable on current therapy").click();
   await button(page, /Sign and confirm/).click();
-  await button(page, "Submit to payer").click();
+  await pa(page).getByRole("button", { name: "Submit to payer" }).click();
   await button(page, "Approve", { exact: true }).click();
-  await expect(pa(page).getByText(/^Approved. Auth no/)).toBeVisible();
+  await expect(pa(page).getByText(/^Approved/).last()).toBeVisible();
 });
 
 test("records can be removed, restored, refilled and found by search", async ({ page }) => {
@@ -312,8 +371,8 @@ test("records can be removed, restored, refilled and found by search", async ({ 
   const hits = page.getByRole("region", { name: /^Chart results/ });
   await expect(hits.getByRole("button", { name: /^Atorvastatin/ }).first()).toBeVisible();
   await hits.getByRole("button", { name: /^Atorvastatin.*Walter Briggs/ }).click();
-  await button(page, "Record refill").click();
-  await expect(page.getByRole("region", { name: "Fill history" })).toContainText("Dec 8, 2026");
+  await button(page, "Send refill to pharmacy").click();
+  await expect(page.getByRole("region", { name: "Sent to pharmacy" })).toContainText("Dec 8, 2026");
   await button(page, "Remove").click();
   await expect(main(page).getByRole("button", { name: /^Atorvastatin/ })).toHaveCount(0);
   await button(page, "Undo").last().click();
@@ -343,10 +402,12 @@ test("faxes and the audit log lead to the records", async ({ page }) => {
   await page.getByLabel("Message").fill("Please send the current list.");
   await button(page, /^Send fax/).click();
   await expect(button(page, /^Open Medication list/)).toBeVisible();
-  await button(page, /^Open Metformin refill/).click();
-  await button(page, "Refill Metformin 1000 mg").click();
+  await button(page, /^Open Patient call/).click();
   await button(page, "Open Maya Alvarez").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maya Alvarez");
+  await page.getByLabel("Search patients").fill("metformin");
+  await page.getByRole("region", { name: /^Chart results/ }).getByRole("button", { name: /^Metformin.*Maya/ }).click();
+  await button(page, "Send refill to pharmacy").click();
   await button(page, "Audit log").click();
   await page.getByRole("dialog").getByRole("button", { name: "Maya Alvarez, Metformin 1000 mg" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Metformin 1000 mg");

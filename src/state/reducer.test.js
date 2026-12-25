@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { BASE, daysOld } from "../lib/time.js";
 import { QUEUE } from "../data/fixtures.js";
 import { MAIN, REQUESTS } from "../data/requests.js";
-import { coverageOf, orderOf, problems, recordsOf, relevantRequest, requestsOf } from "../lib/records.js";
+import { coverageOf, orderOf, problems, recordsOf, requestsOf } from "../lib/records.js";
 import { buildFhir, patientBundle } from "../lib/fhir.js";
+import { appealBy, authOf, nextStep, relevantRequest, renewalDue } from "../lib/worklist.js";
 import { guideStep } from "../lib/guide.js";
 import { PATIENTS } from "../data/patients.js";
 import { historyOf } from "../lib/history.js";
@@ -27,7 +28,7 @@ describe("prior authorization workflow", () => {
     expect(run(initialState(), ...LAB, { ...ATTEST, rationale: "" }).cases[ID].attestation).toBeNull();
   });
 
-  it("attaching evidence never satisfies the prescriber criterion", () => {
+  it("attaching evidence never satisfies the provider criterion", () => {
     const cs = run(initialState(), ...LAB).cases[ID];
     expect(cs.criteria.map(isDone)).toEqual([true, true, true, false]);
     expect(cs.fsm).toBe("MISSING_DOCS");
@@ -57,7 +58,7 @@ describe("evidence checks", () => {
   const edit = (k, v) => run(replied, { type: "EDIT", id: "FAX-202", k, v });
   const blocker = (s, id = "FAX-202") => bindBlocker(s, item(s, id), BASE);
 
-  it("accepts the clinic's lab report as received", () => expect(blocker(replied)).toBeNull());
+  it("accepts the lab report as received", () => expect(blocker(replied)).toBeNull());
   it("rejects a different patient", () => expect(blocker(edit("patientName", "Marcus Chen"))).toMatch(/name does not match/));
   it("rejects a stale lab", () => expect(blocker(edit("collected", "2026-06-14"))).toMatch(/within the last 90 days/));
   it("rejects a future lab", () => expect(blocker(edit("collected", "2027-01-01"))).toMatch(/within the last 90 days/));
@@ -73,14 +74,12 @@ describe("synthetic data stays consistent", () => {
   const metformin = maya.meds.find((m) => m.name === "Metformin 1000 mg");
   const page = (id, n) => Object.fromEntries(QUEUE.find((q) => q.id === id).pages[n].rows);
 
-  it("matches the order on the fax", () => {
-    expect(page("FAX-101", 0).Drug).toBe(REQUESTS[ID].order.brief);
-    expect(page("FAX-101", 0).NDC).toBe(REQUESTS[ID].order.ndc);
+  it("matches the diagnosis on the outside records", () => {
+    expect(page("FAX-101", 0)["ICD-10-CM"]).toBe(REQUESTS[ID].dx.code);
   });
-  it("leaves the metformin supply the voicemail describes", () => {
-    const [last, days] = metformin.fills[0];
-    const left = days - daysOld(last, BASE);
-    expect(String(left)).toBe(QUEUE.find((q) => q.id === "VM-106").fields.find((f) => f.k === "daysRemaining").v);
+  it("asks the payer's question about a request that is under review", () => {
+    const { asks } = QUEUE.find((q) => q.id === "FAX-102");
+    expect(initialState().cases[asks].fsm).toBe("PENDING_PAYER");
   });
   it("has unbroken fills that cover the payer's 90 days", () => {
     const { fills } = metformin;
@@ -112,8 +111,8 @@ describe("patients", () => {
 
 describe("prior authorizations belong to patients", () => {
   const s = initialState();
-  it("each covers one medication of its own patient", () => {
-    const fromMeds = Object.values(PATIENTS).flatMap((p) => p.meds.filter((m) => m.pa).map((m) => [m.pa, p.id]));
+  it("each covers one order of its own patient", () => {
+    const fromMeds = Object.values(PATIENTS).flatMap((p) => [...p.meds, ...(p.services || [])].filter((m) => m.pa).map((m) => [m.pa, p.id]));
     expect(Object.fromEntries(fromMeds)).toEqual(Object.fromEntries(Object.values(REQUESTS).map((r) => [r.id, r.patient])));
     expect(fromMeds.length).toBe(Object.keys(REQUESTS).length);
   });
@@ -121,9 +120,9 @@ describe("prior authorizations belong to patients", () => {
     Object.values(s.cases).filter((c) => c.fsm !== "MISSING_DOCS").forEach((c) => expect(c.criteria.every(isDone)).toBe(true));
   });
   it("open on the one that still needs work", () => {
-    expect(relevantRequest(s.cases, "pt-alvarez")).toBe(MAIN);
-    expect(relevantRequest(s.cases, "pt-chen")).toBe("pa-repatha");
-    expect(relevantRequest(s.cases, "pt-lee")).toBeNull();
+    expect(relevantRequest(s, "pt-alvarez", BASE)).toBe(MAIN);
+    expect(relevantRequest(s, "pt-chen", BASE)).toBe("pa-repatha");
+    expect(relevantRequest(s, "pt-lee", BASE)).toBeNull();
     expect(requestsOf(s.cases, "pt-chen").length).toBe(2);
   });
   it("have proof that opens a real record or fax", () => {
@@ -158,7 +157,7 @@ describe("records", () => {
     const n = run(s, save({ ...s.records["condition-chen-i25-10"], status: "Resolved" }));
     expect(n.cases["pa-repatha"]).toEqual(s.cases["pa-repatha"]);
   });
-  it("file a clinic fax to the chart", () => {
+  it("file a faxed result to the chart", () => {
     const n = run(s, ...LAB);
     expect(recordsOf(n.records, "pt-alvarez", "test")[0]).toMatchObject({ value: "8.1%", fax: "FAX-202" });
     const p = run(s, { type: "REPLY", id: "FAX-108" }, { type: "BIND", id: "FAX-203" });
@@ -179,9 +178,10 @@ describe("records", () => {
     const done = run(n, { type: "ATTEST", caseId: id, rationale: "It is working", note: "" }, go("SUBMITTED"), go("PENDING_PAYER"), go("APPROVED"));
     expect(done.cases[id].fsm).toBe("APPROVED");
   });
-  it("refill once a day, and not before the insurer approves", () => {
+  it("send a refill to the pharmacy once a day, and not before the payer approves", () => {
     const n = run(s, { type: "REFILL", id: met });
-    expect(n.records[met].fills[0]).toEqual(["2026-12-08", 30]);
+    expect(n.records[met].sent).toEqual(["2026-12-08"]);
+    expect(n.records[met].fills).toEqual(s.records[met].fills);
     expect(run(n, { type: "REFILL", id: met })).toBe(n);
     expect(run(s, { type: "REFILL", id: "med-alvarez-mounjaro-2-5-mg-0-5-ml" })).toBe(s);
   });
@@ -198,6 +198,72 @@ describe("records", () => {
   it("export every record of a patient", () => {
     const { entry } = patientBundle(s.records, "pt-chen");
     expect(entry.length).toBe(Object.values(s.records).filter((r) => r.pid === "pt-chen").length);
+  });
+});
+
+describe("the specialist's work", () => {
+  const s = initialState();
+  const go = (caseId, to) => ({ type: "MOVE", caseId, to, role: "Tech", action: "test" });
+  const next = (n, id) => nextStep(n, n.cases[id], BASE);
+
+  it("sorts every request into one group", () => {
+    const groups = Object.fromEntries(Object.keys(s.cases).map((id) => [id, next(s, id).group]));
+    expect(groups).toEqual({
+      "pa-mounjaro": "action", "pa-tretinoin": "approved", "pa-repatha": "action", "pa-ozempic": "approved", "pa-jardiance": "action", "pa-symbicort": "action",
+      "pa-nurtec": "action", "pa-aimovig": "action", "pa-eliquis": "action", "pa-humira": "payer", "pa-mri-wrist": "action",
+    });
+  });
+  it("answers the payer's question and hands the request back to the payer", () => {
+    const n = run(s, { type: "RESPOND", id: "FAX-102" });
+    expect(next(n, "pa-repatha").group).toBe("payer");
+    expect(n.queue[0]).toMatchObject({ dir: "OUTBOUND", request: "pa-repatha", status: "RESOLVED" });
+    expect(run(n, { type: "RESPOND", id: "FAX-102" })).toBe(n);
+  });
+  it("files the determination letter and closes the payer's question", () => {
+    const n = run(s, go("pa-repatha", "APPROVED"));
+    expect(n.queue[0]).toMatchObject({ cat: "DETERMINATION", request: "pa-repatha", status: "ATTACHED_TO_PA" });
+    expect(item(n, "FAX-102").status).toBe("RESOLVED");
+    expect(authOf(n.cases["pa-repatha"], BASE)).toMatchObject({ number: "AUTH-DEMO-2198", from: "2026-12-08", to: "2027-12-08" });
+  });
+  it("tells the pharmacy and the patient once each", () => {
+    const tell = (who) => ({ type: "NOTIFY", caseId: "pa-repatha", who });
+    expect(run(s, tell("patient"))).toBe(s);
+    const n = run(s, go("pa-repatha", "APPROVED"), tell("pharmacy"), tell("patient"));
+    expect(next(n, "pa-repatha")).toEqual({ group: "approved", text: "Valid through Dec 8, 2027" });
+    expect(run(n, tell("patient"))).toBe(n);
+    expect(recordsOf(n.records, "pt-chen", "visit")).toEqual(recordsOf(s.records, "pt-chen", "visit"));
+  });
+  it("renews an approval that is about to end, and keeps the current one in view", () => {
+    const id = "pa-eliquis";
+    expect(renewalDue(s.cases[id], BASE)).toBe(true);
+    expect(renewalDue(s.cases["pa-ozempic"], BASE)).toBe(false);
+    expect(run(s, go(id, "DRAFT"))).toBe(s);
+    const n = run(s, { type: "RENEW", caseId: id });
+    expect([n.cases[id].fsm, n.cases[id].attestation]).toEqual(["MISSING_DOCS", null]);
+    expect(authOf(n.cases[id], BASE)).toEqual(authOf(s.cases[id], BASE));
+    const done = run(n, { type: "ATTEST", caseId: id, rationale: n.cases[id].reasons[0], note: "" }, go(id, "SUBMITTED"), go(id, "PENDING_PAYER"), go(id, "APPROVED"));
+    expect(authOf(done.cases[id], BASE)).toMatchObject({ number: "AUTH-DEMO-1022-R1", to: "2027-12-08" });
+  });
+  it("overturns a denial only after a peer-to-peer", () => {
+    const id = "pa-symbicort";
+    expect(run(s, go(id, "APPROVED"))).toBe(s);
+    const asked = run(s, { type: "P2P", caseId: id });
+    expect(run(asked, go(id, "APPROVED")).cases[id].fsm).toBe("APPROVED");
+    const upheld = run(asked, { type: "P2P", caseId: id, upheld: true });
+    expect(run(upheld, go(id, "APPROVED"))).toBe(upheld);
+    expect(run(upheld, go(id, "APPEAL")).cases[id].fsm).toBe("APPEAL");
+  });
+  it("counts the appeal window from the denial, shorter for a Medicare drug plan", () => {
+    expect(appealBy(s, s.cases["pa-symbicort"])).toBe("2027-06-02");
+    const n = run(s, go("pa-jardiance", "SUBMITTED"), go("pa-jardiance", "PENDING_PAYER"), go("pa-jardiance", "DENIED"));
+    expect(appealBy(n, n.cases["pa-jardiance"])).toBe("2027-02-11");
+  });
+  it("sends an imaging order with its CPT code, and an expedited review as urgent", () => {
+    const n = run(s, { type: "PRIORITY", caseId: "pa-mri-wrist", to: "expedited" });
+    const { Claim } = fhir(n, "pa-mri-wrist").submit;
+    expect(Claim.item[0].productOrService.coding[0].code).toBe("73221");
+    expect(Claim.priority.coding[0].code).toBe("stat");
+    expect(run(s, { type: "PRIORITY", caseId: "pa-repatha", to: "expedited" })).toBe(s);
   });
 });
 

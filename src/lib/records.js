@@ -1,3 +1,4 @@
+import { PHARMACY } from "../data/fixtures.js";
 import { MAIN } from "../data/requests.js";
 import { ageOn, daysOld, isoDay, niceDay } from "./time.js";
 
@@ -9,13 +10,19 @@ export const TYPES = {
     one: "Patient", many: "Patients", fields: [
       { k: "name", label: "Patient name", required: true }, { k: "dob", label: "Date of birth", kind: "date", past: true, required: true },
       { k: "sex", label: "Sex", kind: "select", options: ["Female", "Male", "Other", "Unknown"], required: true },
-      { k: "mrn", label: "MRN", required: true }, { k: "phone", label: "Phone" }, { k: "reason", label: "Primary problems" }],
+      { k: "mrn", label: "MRN", required: true }, { k: "phone", label: "Phone" }, { k: "reason", label: "Primary problems" }, { k: "pharmacy", label: "Preferred pharmacy" }],
   },
   med: {
     one: "Medication", many: "Medications", fields: [
       { k: "name", label: "Drug and strength", required: true, hint: "For example, Metformin 1000 mg" }, { k: "sig", label: "Sig", required: true },
       { k: "qty", label: "Quantity", required: true, hint: "For example, 60 tablets / 30 days" }, { k: "reason", label: "Indication", kind: "condition" },
       { k: "written", label: "Date prescribed", kind: "date", past: true }, { k: "status", label: "Status", kind: "select", options: ["Active", "Discontinued"], required: true }],
+  },
+  service: {
+    one: "Order", many: "Orders", fields: [
+      { k: "name", label: "Imaging or procedure", required: true, hint: "For example, MRI right wrist without contrast" }, { k: "code", label: "CPT code", required: true, hint: "Five digits, such as 73221" },
+      { k: "reason", label: "Indication", kind: "condition" }, { k: "written", label: "Date ordered", kind: "date", past: true }, { k: "site", label: "Performing location" },
+      { k: "status", label: "Status", kind: "select", options: ["Active", "Completed", "Canceled"], required: true }],
   },
   test: {
     one: "Result", many: "Results", fields: [
@@ -52,7 +59,7 @@ export function seedRecords(patients, requests) {
   const out = {};
   const put = (type, pid, key, r) => { const id = type === "patient" ? pid : recordId(type, pid, key); out[id] = { id, type, pid, ...r }; };
   Object.values(patients).forEach((p) => {
-    put("patient", p.id, "", { name: p.name, dob: p.dob, sex: p.sex, mrn: p.mrn, phone: p.phone, reason: p.reason });
+    put("patient", p.id, "", { name: p.name, dob: p.dob, sex: p.sex, mrn: p.mrn, phone: p.phone, reason: p.reason, pharmacy: PHARMACY });
     put("coverage", p.id, "plan", { name: p.plan, member: p.mrn.replace("MRN-", "MER-"), grp: p.grp, bin: p.bin || "", pcn: p.pcn || "", status: "Active" });
     p.conditions.forEach(([code, name]) => put("condition", p.id, code, { name, code, status: "Active" }));
     p.allergies.forEach(([name, reaction, severity]) => put("allergy", p.id, name, { name, reaction, severity }));
@@ -60,6 +67,10 @@ export function seedRecords(patients, requests) {
       const o = m.pa ? requests[m.pa].order : m;
       const name = o.brief || o.name;
       put("med", p.id, name, { name, fullName: o.brief ? o.name : "", sig: o.sig, qty: o.qty, reason: m.for ? recordId("condition", p.id, m.for) : "", written: o.written || "", status: "Active", fills: m.fills || [], ndc: o.ndc || "", rxnorm: o.rxnorm || "" });
+    });
+    (p.services || []).forEach((o) => {
+      const { brief, cpt, site, written } = requests[o.pa].order;
+      put("service", p.id, brief, { name: brief, code: cpt, site, written, reason: recordId("condition", p.id, o.for), status: "Active" });
     });
     p.tests.forEach(([name, value, date, out]) => put("test", p.id, `${name} ${date}`, { name, value, date, flag: out ? "Abnormal" : "Normal", source: "Chart" }));
     p.notes.forEach(([date, name, note]) => put("visit", p.id, date, { name, date, who: "Dr. Okafor", note }));
@@ -75,20 +86,18 @@ export const coverageOf = (records, pid) => recordsOf(records, pid, "coverage")[
 export const testsNamed = (records, pid, name) => recordsOf(records, pid, "test").filter((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase());
 export const requestFor = (cases, medId) => Object.values(cases).find((c) => c.med === medId);
 export const requestsOf = (cases, pid) => Object.values(cases).filter((c) => c.patient === pid);
-/* The request to show first: the first one that is still open, or else the first one. */
-export const relevantRequest = (cases, pid) => {
-  const mine = requestsOf(cases, pid);
-  return (mine.find((r) => r.fsm !== "APPROVED") || mine[0] || {}).id || null;
-};
-/* The order always comes from the medication record, so an edit there reaches the request. */
+/* `med` on a request is the id of the ordered record: a medication, or an imaging or procedure order.
+   The order is always read from that record, so an edit there reaches the request. */
+export const canRequest = (r) => r.type === "med" || r.type === "service";
 export const orderOf = (records, req) => {
   const m = records[req.med];
+  if (m.type === "service") return { brief: m.name, name: m.name, short: req.short, sig: `CPT ${m.code}${m.site ? `, ${m.site}` : ""}`, qty: "1", qtyValue: 1, cpt: m.code, written: m.written };
   return { brief: m.name, name: m.fullName || m.name, short: req.short, sig: m.sig, qty: m.qty, qtyValue: parseFloat(m.qty) || 1, ndc: m.ndc, rxnorm: m.rxnorm, written: m.written };
 };
 /* The prior authorization a fax belongs to: the one that asked for it, or the one it can prove. */
 export const requestOfFax = (cases, replies, item) => {
   const asked = Object.values(cases).find((c) => c.criteria.some((k) => k.fax && (k.fax === item.id || (replies[k.fax] && replies[k.fax].item.id === item.id))));
-  return asked ? asked.id : item.binds ? item.request || MAIN : null;
+  return asked ? asked.id : item.request || (item.binds ? MAIN : null);
 };
 export const patientNamed = (records, name) => Object.values(records).find((r) => r.type === "patient" && !r.removed && name.toLowerCase().startsWith(r.name.toLowerCase()));
 
@@ -97,6 +106,7 @@ export function detailOf(r, now) {
   switch (r.type) {
     case "patient": return `${ageOn(r.dob, now)} ${r.sex[0]}, DOB ${niceDay(r.dob)}, ${r.mrn}`;
     case "med": return r.sig;
+    case "service": return `CPT ${r.code}`;
     case "test": return `${r.value}, ${niceDay(r.date)}`;
     case "condition": return r.code;
     case "allergy": return r.reaction || "Reaction not documented";
@@ -117,6 +127,7 @@ export function problems(type, draft, now) {
     else if (f.past && age < 0) out[f.k] = "This date is in the future";
   });
   if (type === "condition" && draft.code && !out.code && !/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/i.test(draft.code.trim())) out.code = "Use the format E11.65";
+  if (type === "service" && draft.code && !/^\d{4}[0-9A-Z]$/i.test(draft.code.trim())) out.code = "Use five characters, such as 73221";
   return out;
 }
 export const blankRecord = (type, now) => Object.fromEntries(TYPES[type].fields.map((f) => [f.k, f.required && f.options ? f.options[0] : f.kind === "date" && f.k !== "dob" ? isoDay(now) : ""]));

@@ -1,11 +1,12 @@
 import { ts, daysOld, isoDay, niceDay } from "../lib/time.js";
-import { LAB_LIMIT, CORR_MAYA, PRESCRIBER, F, QUEUE, REPLIES } from "../data/fixtures.js";
+import { LAB_LIMIT, CORR_MAYA, LAB, PHARMACY, TEAM, F, QUEUE, REPLIES } from "../data/fixtures.js";
 import { PATIENTS } from "../data/patients.js";
-import { MAIN, REQUESTS, docEv, newRequest } from "../data/requests.js";
-import { TYPES, problems, recordId, recordsOf, requestFor, seedRecords } from "../lib/records.js";
+import { MAIN, REQUESTS, TERM, docEv, newRequest, renewalQuestion } from "../data/requests.js";
+import { TYPES, canRequest, orderOf, problems, recordId, recordsOf, requestFor, seedRecords } from "../lib/records.js";
+import { appealBy, authOf, followUps } from "../lib/worklist.js";
 
 const SIGNATURE_NEEDED = "NEEDS_CLINICAL_ATTESTATION";
-const SIGNATURE = { id: "c4", title: "Prescriber attestation", rule: "Completed by the prescriber only. Never auto-filled.", ev: [] };
+const SIGNATURE = { id: "c4", title: "Provider attestation", rule: "Completed by the ordering provider only. Never auto-filled.", ev: [] };
 /* Who did each step, and how the audit log words it. */
 const STEP_LOG = {
   DRAFT: ["System OCR", "Prior authorization started"], MISSING_DOCS: ["FHIR Adapter", "Payer criteria checked"], READY_TO_SUBMIT: ["Prescriber", "Attestation signed"],
@@ -42,11 +43,15 @@ function openRequest(r, records) {
   const history = r.steps.map(([step, at]) => [step, ts(at)]);
   const [fsm, last] = history[history.length - 1];
   const signedAt = (history.find(([step]) => step === "READY_TO_SUBMIT") || [])[1];
-  const req = { ...r, med: recordId("med", r.patient, r.order.brief) };
+  const service = !!r.order.cpt;
+  const type = service ? "service" : "med";
+  const req = { term: TERM[type], ...r, service, med: recordId(type, r.patient, r.order.brief) };
+  const approvedAt = (history.find(([step]) => step === "APPROVED") || [])[1];
   delete req.order;
   delete req.steps;
   return {
-    ...req, fsm, history, denied: fsm === "DENIED" || fsm === "APPEAL" ? r.denial : null, docs: {},
+    ...req, fsm, history, denied: fsm === "DENIED" || fsm === "APPEAL" ? r.denial : null, docs: {}, authNo: approvedAt ? r.ref : null, p2p: null, priority: "standard",
+    told: approvedAt ? { [service ? "scheduling" : "pharmacy"]: approvedAt, patient: approvedAt } : {},
     attestation: r.signed ? { rationale: r.signed, note: "", at: signedAt } : null,
     criteria: [
       ...r.needs.map((n, i) => check(records, req, { ...n, id: `c${i + 1}` }, last)),
@@ -76,7 +81,7 @@ export function initialState() {
 /* PA finite state machine + reducer */
 const FSM = {
   DRAFT: ["MISSING_DOCS"], MISSING_DOCS: ["READY_TO_SUBMIT"], READY_TO_SUBMIT: ["SUBMITTED", "MISSING_DOCS"], SUBMITTED: ["PENDING_PAYER"],
-  PENDING_PAYER: ["APPROVED", "DENIED"], DENIED: ["APPEAL"], APPROVED: [], APPEAL: ["APPROVED"],
+  PENDING_PAYER: ["APPROVED", "DENIED"], DENIED: ["APPEAL", "APPROVED"], APPROVED: ["DRAFT"], APPEAL: ["APPROVED"],
 };
 export const isDone = (c) => c.status === "AUTO_FILLED" || c.status === "ATTESTED";
 const packetOpen = (cs) => cs.fsm === "DRAFT" || cs.fsm === "MISSING_DOCS" || cs.fsm === "READY_TO_SUBMIT";
@@ -92,6 +97,32 @@ function transition(s, caseId, to, role, action, at) {
   if (!FSM[cs.fsm].includes(to)) return s;
   const next = patchCase(s, caseId, { fsm: to, history: [...cs.history, [to, at]] });
   return log(next, at, role, action, caseId, cs.fsm, to);
+}
+
+const outFax = (id, at, who, title, rows, extra) => ({
+  id, dir: "OUTBOUND", channel: "FAX", cat: "NOTICE", status: "RESOLVED", conf: null, at, who, title, disposition: "DELIVERED", mine: true, noReply: true,
+  pages: [{ title, from: TEAM, rows }], fields: [F("patientName", who), F("requested", title)], ...extra,
+});
+const nextId = (s, prefix) => `${prefix}-${401 + s.queue.filter((q) => q.id.startsWith(`${prefix}-4`)).length}`;
+const addFax = (s, fax) => ({ ...s, queue: [fax, ...s.queue] });
+
+/* The payer's letter is filed to the request, and a question the payer had is closed. */
+function fileDecision(s, caseId, at) {
+  const cs = s.cases[caseId];
+  const ok = cs.fsm === "APPROVED";
+  const who = s.records[cs.patient].name;
+  const drug = orderOf(s.records, cs).brief;
+  const plan = recordsOf(s.records, cs.patient, "coverage")[0];
+  const auth = ok && authOf(cs, at);
+  const rows = [["Member", who], ["Request", drug], ["Decision", ok ? "APPROVED" : "DENIED", true],
+    ...(ok ? [["Auth no.", auth.number], ["Valid", `${auth.from} to ${auth.to}`]] : [["Reason", cs.denied], ["Appeal by", appealBy(s, cs)]])];
+  const id = nextId(s, "DET");
+  const letter = {
+    id, dir: "INBOUND", channel: "FAX", cat: "DETERMINATION", status: "ATTACHED_TO_PA", conf: 0.98, at, who, request: caseId, title: `${ok ? "Approval" : "Denial"} letter: ${cs.short}`,
+    pages: [{ title: "Notice of Determination", from: plan ? plan.name : "Payer", rows, body: 2 }], fields: [F("patientName", who), F("drugName", drug), F("decision", ok ? "Approved" : "Denied"), ...(ok ? [F("authNo", auth.number)] : [F("reason", cs.denied)])],
+  };
+  const n = { ...s, queue: [letter, ...s.queue.map((q) => (q.asks === caseId ? { ...q, status: "RESOLVED" } : q))] };
+  return log(n, at, "System OCR", "Determination letter filed to the request", id, "NEW", "ATTACHED_TO_PA");
 }
 
 /* A request that has not been sent yet follows the patient's records: new proof completes it, and lost proof reopens it. */
@@ -142,7 +173,7 @@ export function bindBlocker(s, item, now) {
   return null;
 }
 
-/* The chart record a clinic reply contains. */
+/* The chart record a faxed reply contains. */
 function recordFromFax(item, pid) {
   const day = fieldOf(item, "collected");
   if (item.request) {
@@ -150,19 +181,20 @@ function recordFromFax(item, pid) {
     return { id: recordId("med", pid, name), type: "med", pid, name, fullName: "", sig: fieldOf(item, "sig"), qty: "Historical", reason: "", written: day, status: "Discontinued", fills: [], ndc: "", rxnorm: "", fax: item.id };
   }
   const value = `${fieldOf(item, "value").replace("%", "").trim()}%`;
-  return { id: recordId("test", pid, `HbA1c ${day}`), type: "test", pid, name: "HbA1c", value, date: day, flag: parseFloat(value) > 5.6 ? "Abnormal" : "Normal", source: "Clinic fax", fax: item.id };
+  return { id: recordId("test", pid, `HbA1c ${day}`), type: "test", pid, name: "HbA1c", value, date: day, flag: parseFloat(value) > 5.6 ? "Abnormal" : "Normal", source: "Outside lab, by fax", fax: item.id };
 }
 
 /* The patient and the plan are the base of the record, and a requested medication belongs to its request. */
 export function removalBlocker(s, rec) {
   if (rec.type === "patient" || rec.type === "coverage") return "This record can be edited but not removed";
-  return rec.type === "med" && requestFor(s.cases, rec.id) ? "This medication has a prior authorization. Discontinue it instead" : null;
+  return canRequest(rec) && requestFor(s.cases, rec.id) ? "This order has a prior authorization. Change its status instead" : null;
 }
+/* A refill goes to the pharmacy. What the pharmacy dispensed is in `fills`. */
 export function refillBlocker(s, med, now) {
   const cs = requestFor(s.cases, med.id);
   if (med.removed || med.status !== "Active") return "This medication is discontinued";
-  if (cs && cs.fsm !== "APPROVED" && !med.fills.length) return "Prior authorization must be approved before the first fill";
-  return med.fills.length && med.fills[0][0] === isoDay(now) ? "Refill already recorded today" : null;
+  if (cs && !authOf(cs, now) && !med.fills.length) return "Prior authorization must be approved before the first fill";
+  return (med.sent || []).includes(isoDay(now)) ? "Already sent to the pharmacy today" : null;
 }
 
 export function reducer(s, a) {
@@ -191,8 +223,8 @@ export function reducer(s, a) {
         binds: [{ ...item.binds[n], page: 1, label: item.binds[n].label.replace("page 2", "page 1") }],
       });
       const kids = [
-        child(0, "Order sheet", "FAX_RX", ["patientName", "dob", "drugName", "ndc"]),
-        child(1, "Medication and lab history", "PA_CORRESPONDENCE", ["patientName", "dob", "4548-4 / HbA1c"]),
+        child(0, "Outside problem list", "MEDICAL_RECORDS", ["patientName", "dob", "diagnosis"]),
+        child(1, "Medication and lab history", "MEDICAL_RECORDS", ["patientName", "dob", "4548-4 / HbA1c"]),
       ];
       const remap = (e) => (e.type === "doc" && e.id === item.id ? { ...e, id: kids[e.page - 1].id, page: 1, label: e.label.replace("page 2", "page 1") } : e);
       const cs = s.cases[MAIN];
@@ -205,10 +237,10 @@ export function reducer(s, a) {
       const out = {
         id: "OUT-201", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at, who: "Maya Alvarez",
         title: "HbA1c request", corr: CORR_MAYA, disposition: "QUEUED", mine: true, canReply: true,
-        pages: [{ title: "Targeted Lab Request", from: "AuthCare Intake", rows: [["To", "Dr. Okafor"], ["Fax", PRESCRIBER.fax], ["Patient", "Maya Alvarez"], ["Need", "HbA1c within 90 days", true], ["LOINC", "4548-4"], ["Ref", CORR_MAYA]], body: 3 }],
+        pages: [{ title: "Targeted Lab Request", from: TEAM, rows: [["To", LAB.name], ["Fax", LAB.fax], ["Patient", "Maya Alvarez"], ["Need", "HbA1c within 90 days", true], ["LOINC", "4548-4"], ["Ref", CORR_MAYA]], body: 3 }],
         fields: [F("patientName", "Maya Alvarez"), F("requested", "HbA1c within 90 days"), F("loinc", "4548-4"), F("correlationId", CORR_MAYA)],
       };
-      return log({ ...s, queue: [out, ...s.queue] }, at, "Tech", "HbA1c requested from clinic", "OUT-201", "—", "QUEUED");
+      return log({ ...s, queue: [out, ...s.queue] }, at, "Tech", "HbA1c requested from outside lab", "OUT-201", "—", "QUEUED");
     }
     case "DISPOSITION":
       return log(patchItem(s, a.id, { disposition: a.to }), at, "FHIR Adapter", "Fax status updated", a.id, item.disposition, a.to);
@@ -216,14 +248,14 @@ export function reducer(s, a) {
       const reply = item && REPLIES[a.id];
       if (!reply || s.queue.some((q) => q.id === reply.item.id)) return s;
       const n = patchItem(s, a.id, { status: "RESOLVED" });
-      return log({ ...n, queue: [{ ...reply.item, at }, ...n.queue] }, at, "System OCR", "Clinic reply matched to the request", reply.item.id, "—", "NEW");
+      return log({ ...n, queue: [{ ...reply.item, at }, ...n.queue] }, at, "System OCR", "Reply matched to the request", reply.item.id, "—", "NEW");
     }
     case "BIND": {
       if (!item || bindBlocker(s, item, at)) return s;
       const cid = item.request || MAIN;
       const cs = s.cases[cid];
       const docs = { ...cs.docs };
-      item.binds.forEach((b) => { docs[b.crit] = [...(docs[b.crit] || []), docEv(b.label || "Clinic fax", item.id, b.page)]; });
+      item.binds.forEach((b) => { docs[b.crit] = [...(docs[b.crit] || []), docEv(b.label || "Faxed reply", item.id, b.page)]; });
       let n = patchCase(patchItem(s, a.id, { status: "ATTACHED_TO_PA" }), cid, { docs });
       n = log(n, at, "Tech", `Attached to ${item.binds.length === 1 ? "1 criterion" : `${item.binds.length} criteria`}`, a.id, item.status, "ATTACHED_TO_PA");
       if (!item.binds.some((b) => b.crit === "c3")) return syncRequests(n, cs.patient, at);
@@ -253,17 +285,17 @@ export function reducer(s, a) {
     case "REFILL": {
       const med = s.records[a.id];
       if (!med || refillBlocker(s, med, at)) return s;
-      const days = Number((/\/\s*(\d+)\s*day/.exec(med.qty) || [])[1]) || 30;
-      return putRecord(s, { ...med, fills: [[isoDay(at), days], ...med.fills] }, "Tech", `Refill recorded, ${days} days`, at, "REFILLED");
+      const to = s.records[med.pid].pharmacy || PHARMACY;
+      return putRecord(s, { ...med, sent: [isoDay(at), ...(med.sent || [])] }, "Tech", `Refill sent to ${to.split(",")[0]}`, at, "REFILLED");
     }
     case "START_PA": {
       const med = s.records[a.id];
-      if (!med || med.type !== "med" || med.removed || med.status !== "Active" || requestFor(s.cases, med.id)) return s;
-      const count = Object.values(s.cases).filter((c) => c.accessKey.startsWith("CMM-DEMO-N")).length + 1;
+      if (!med || !canRequest(med) || med.removed || med.status !== "Active" || requestFor(s.cases, med.id)) return s;
+      const count = Object.values(s.cases).filter((c) => c.accessKey.startsWith("EPA-DEMO-N")).length + 1;
       const id = `pa-${med.id}`;
       const { needs, ...req } = newRequest({ id, pid: med.pid, med, n: count });
       const cs = {
-        ...req, fsm: "DRAFT", history: [["DRAFT", at]], denied: null, docs: {}, attestation: null,
+        ...req, fsm: "DRAFT", history: [["DRAFT", at]], denied: null, docs: {}, attestation: null, authNo: null, p2p: null, priority: "standard", told: {},
         criteria: [...needs.map((n, i) => check(s.records, req, { ...n, id: `c${i + 1}` }, at)), { ...SIGNATURE, status: SIGNATURE_NEEDED }],
       };
       const n = log({ ...s, cases: { ...s.cases, [id]: cs } }, at, "Tech", "Prior authorization started", id, "—", "DRAFT");
@@ -272,7 +304,7 @@ export function reducer(s, a) {
     case "SEND_FAX":
       return log({ ...s, queue: [{
         id: a.id, dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at, who: a.patient || a.to, title: a.subject, disposition: "SENDING", mine: true,
-        pages: [{ title: "Fax message", from: "AuthCare Intake", rows: [["To", a.to], ["Fax", a.number], ...(a.patient ? [["Patient", a.patient]] : []), ["Subject", a.subject, true]], text: a.message }],
+        pages: [{ title: "Fax message", from: TEAM, rows: [["To", a.to], ["Fax", a.number], ...(a.patient ? [["Patient", a.patient]] : []), ["Subject", a.subject, true]], text: a.message }],
         fields: [F("requested", a.subject), F("message", a.message)],
       }, ...s.queue] }, at, "Tech", "Fax sent", a.id, "—", "SENDING");
     case "ATTEST": {
@@ -286,8 +318,55 @@ export function reducer(s, a) {
       return transition(n, a.caseId, "READY_TO_SUBMIT", "FHIR Adapter", "All 4 criteria met", at);
     }
     case "MOVE": {
+      const cs = s.cases[a.caseId];
+      /* A denial is only overturned by a peer-to-peer or an appeal, and only RENEW reopens an approval. */
+      if (a.to === "DRAFT" || (cs.fsm === "DENIED" && a.to === "APPROVED" && cs.p2p !== "REQUESTED")) return s;
       const n = transition(s, a.caseId, a.to, a.role, a.action, at);
-      return n !== s && a.to === "DENIED" ? patchCase(n, a.caseId, { denied: s.cases[a.caseId].denial || "Insufficient documentation" }) : n;
+      if (n === s) return s;
+      if (a.to === "DENIED") return fileDecision(patchCase(n, a.caseId, { denied: cs.denial || "Insufficient documentation", p2p: null }), a.caseId, at);
+      return a.to === "APPROVED" ? fileDecision(patchCase(n, a.caseId, { authNo: cs.ref, told: {}, p2p: null }), a.caseId, at) : n;
+    }
+    case "P2P": {
+      const cs = s.cases[a.caseId];
+      if (cs.fsm !== "DENIED" || cs.p2p === (a.upheld ? "UPHELD" : "REQUESTED") || (a.upheld && cs.p2p !== "REQUESTED")) return s;
+      const to = a.upheld ? "UPHELD" : "REQUESTED";
+      return log(patchCase(s, a.caseId, { p2p: to }), at, a.upheld ? "FHIR Adapter" : "Tech", a.upheld ? "Denial upheld after peer-to-peer" : "Peer-to-peer review requested", a.caseId, "DENIED", "DENIED");
+    }
+    case "PRIORITY": {
+      const cs = s.cases[a.caseId];
+      if (!packetOpen(cs) || cs.priority === a.to) return s;
+      return log(patchCase(s, a.caseId, { priority: a.to }), at, "Tech", `Review type set to ${a.to}`, a.caseId, cs.priority, a.to);
+    }
+    case "RESPOND": {
+      if (!item || !item.asks || item.status === "RESOLVED") return s;
+      const cs = s.cases[item.asks];
+      const id = nextId(s, "OUT");
+      const sent = cs.criteria.filter((c) => c.link && c.link.type !== "condition").flatMap((c) => c.ev.map((e) => e.label));
+      const fax = outFax(id, at, item.who, `Records sent to payer: ${cs.short}`, [["To", item.pages[0].from], ["Patient", item.who], ["Request", orderOf(s.records, cs).brief], ...sent.map((label) => ["Enclosed", label, true])], { cat: "PAYER_REQUEST", request: cs.id });
+      const n = addFax(patchItem(s, a.id, { status: "RESOLVED" }), fax);
+      return log(n, at, "Tech", "Requested records sent to payer", cs.id, "INFORMATION REQUESTED", "RECORDS SENT");
+    }
+    case "NOTIFY": {
+      const cs = s.cases[a.caseId];
+      const step = followUps(cs).find((f) => f.who === a.who);
+      if (cs.fsm !== "APPROVED" || !step || step.at) return s;
+      const p = s.records[cs.patient];
+      const auth = authOf(cs, at);
+      const drug = orderOf(s.records, cs).brief;
+      const to = { pharmacy: p.pharmacy || PHARMACY, scheduling: "Outpatient scheduling", patient: p.name }[a.who];
+      const portal = a.who === "patient" && { channel: "PORTAL" };
+      const fax = outFax(nextId(s, "OUT"), at, p.name, `${step.done}: ${cs.short}`, [["To", to], ["Patient", p.name], ["Approved", drug, true], ["Auth no.", auth.number], ["Valid", `${niceDay(auth.from)} to ${niceDay(auth.to)}`]], { request: cs.id, ...portal });
+      return log(addFax(patchCase(s, a.caseId, { told: { ...cs.told, [a.who]: at } }), fax), at, "Tech", step.done, a.caseId, "APPROVED", "APPROVED");
+    }
+    case "RENEW": {
+      const cs = s.cases[a.caseId];
+      if (cs.fsm !== "APPROVED" || cs.service) return s;
+      let n = patchCase(s, a.caseId, {
+        renewal: true, attestation: null, docs: {}, denied: null, priority: "standard", ref: `${cs.ref.replace(/-R\d+$/, "")}-R${(Number((/-R(\d+)$/.exec(cs.ref) || [])[1]) || 0) + 1}`,
+        ...renewalQuestion(cs.short), criteria: cs.criteria.map((c) => (c.link ? check(s.records, cs, c, at) : { ...c, status: SIGNATURE_NEEDED })),
+      });
+      n = transition(n, a.caseId, "DRAFT", "Tech", "Renewal started", at);
+      return transition(n, a.caseId, "MISSING_DOCS", "FHIR Adapter", `${n.cases[a.caseId].criteria.filter(isDone).length} of 4 criteria met from the chart`, at);
     }
     default:
       return s;

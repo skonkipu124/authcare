@@ -5,9 +5,10 @@ import {
 } from "lucide-react";
 import { code } from "../theme.js";
 import { useApp } from "../context.js";
-import { isoDay, niceDay } from "../lib/time.js";
+import { clockTime, isoDay, niceDay } from "../lib/time.js";
 import { PRESCRIBER, REPLIES } from "../data/fixtures.js";
 import { TYPES, orderOf, requestsOf } from "../lib/records.js";
+import { appealBy, authOf, followUps, infoRequest, renewalDue } from "../lib/worklist.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
 import { human, STEPS, STEP_LABEL } from "../lib/labels.js";
@@ -58,13 +59,18 @@ function CopyBtn({ text, label }) {
   return <Btn small icon={ok ? Check : Copy} aria-label={label} onClick={copy}>{ok ? "Copied" : "Copy"}</Btn>;
 }
 
-/* The two integration routes. Phase 1 works through a clearinghouse, phase 2 calls the payer's FHIR API. */
+/* The two integration routes. Phase 1 works through an electronic prior authorization (ePA) portal, phase 2 calls the payer's FHIR API. */
 function SendRoute() {
-  const { t, mode, setMode, flashCls } = useApp();
+  const { t, cs, requestId, act, mode, setMode, flashCls } = useApp();
+  const open = ["DRAFT", "MISSING_DOCS", "READY_TO_SUBMIT"].includes(cs.fsm);
   return (
     <section data-flash="c:mode" aria-label="Submission method" className={`shrink-0 ${flashCls("c:mode")}`} style={{ padding: 16 }}>
-      <h3 className="font-semibold" style={{ margin: "0 0 8px", fontSize: 13, color: t.text }}>Submission method</h3>
-      <Segmented full label="Submission method" value={mode} onChange={setMode} options={[["p1", "Clearinghouse"], ["p2", "Direct to payer"]]} />
+      <h3 className="font-semibold" style={{ margin: "0 0 8px", fontSize: 13, color: t.text }}>Review type</h3>
+      {open
+        ? <Segmented full label="Review type" value={cs.priority} onChange={(to) => act.send({ type: "PRIORITY", caseId: requestId, to })} options={[["standard", "Standard"], ["expedited", "Expedited"]]} />
+        : <p style={{ margin: 0, fontSize: 12, lineHeight: "18px", color: t.text2 }}>{cs.priority === "expedited" ? "Expedited" : "Standard"}</p>}
+      <h3 className="font-semibold" style={{ margin: "16px 0 8px", fontSize: 13, color: t.text }}>Submission method</h3>
+      <Segmented full label="Submission method" value={mode} onChange={setMode} options={[["p1", "ePA portal"], ["p2", "Direct to payer"]]} />
       {mode === "p1" ? <AccessKey /> : <FhirPreview />}
     </section>
   );
@@ -74,10 +80,10 @@ function AccessKey() {
   const { t, req } = useApp();
   return <>
     <div className="ac-fade flex items-center justify-between gap-2" style={{ marginTop: 12 }}>
-      <span style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>Access key<br /><b className="font-semibold select-all" style={{ fontSize: 13, color: t.text }}>{req.accessKey}</b></span>
-      <CopyBtn text={req.accessKey} label="Copy access key" />
+      <span style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>Request key<br /><b className="font-semibold select-all" style={{ fontSize: 13, color: t.text }}>{req.accessKey}</b></span>
+      <CopyBtn text={req.accessKey} label="Copy request key" />
     </div>
-    <p style={{ margin: "8px 0 0", fontSize: 11, lineHeight: "16px", color: t.text2 }}>Submitted through your existing clearinghouse.</p>
+    <p style={{ margin: "8px 0 0", fontSize: 11, lineHeight: "16px", color: t.text2 }}>Submitted through your existing ePA portal.</p>
   </>;
 }
 
@@ -111,8 +117,8 @@ const CRIT_LOOK = {
   AUTO_FILLED: ["ok", CheckCircle2], ATTESTED: ["ok", ShieldCheck], MISSING_DOC: ["gap", AlertTriangle], NEEDS_CLINICAL_ATTESTATION: ["gap", Lock],
 };
 
-/* Asking the clinic for proof. The fax itself is sent, answered and attached in Faxes. */
-function ClinicFax({ c }) {
+/* Asking an outside office for proof. The fax itself is sent, answered and attached in Faxes. */
+function ProofFax({ c }) {
   const { t, s, requestLab, sendToPa, goToFax, busy } = useApp();
   const out = s.queue.find((q) => q.id === c.fax);
   const reply = s.queue.find((q) => q.id === REPLIES[c.fax].item.id);
@@ -127,7 +133,7 @@ function ClinicFax({ c }) {
       </div>
     );
   }
-  if (!out) return <Btn kind="primary" icon={Send} disabled={busy} onClick={requestLab}>Request HbA1c from clinic</Btn>;
+  if (!out) return <Btn kind="primary" icon={Send} disabled={busy} onClick={requestLab}>Request HbA1c from lab</Btn>;
   const ok = out.disposition === "DELIVERED";
   return (
     <div className="flex flex-col gap-2 items-start">
@@ -141,7 +147,7 @@ function ClinicFax({ c }) {
 const NAMES = { hba1c: "HbA1c", rizatriptan: "Rizatriptan" };
 function FixByHand({ link }) {
   const { req, openForm } = useApp();
-  if (link.of === "med") return <Btn small icon={Plus} onClick={() => openForm("med", { id: req.med })}>Select indication</Btn>;
+  if (link.of === "med") return <Btn small icon={Plus} onClick={() => openForm(req.service ? "service" : "med", { id: req.med })}>Select indication</Btn>;
   const preset = link.type === "condition" ? { code: link.key } : link.type === "visit" ? {} : { name: NAMES[link.latest] || link.key || "" };
   return <Btn small icon={Plus} onClick={() => openForm(link.type, { preset })}>{link.type === "test" ? "Enter result" : `Add ${TYPES[link.type].one.toLowerCase()}`}</Btn>;
 }
@@ -166,7 +172,7 @@ function Requirement({ c, next }) {
       {open && <div className="ac-fade" style={{ padding: "0 16px 12px 48px" }}>
         <p style={p}>{(todo && c.why) || c.rule}</p>
         {c.ev.length > 0 && <div className="flex flex-wrap items-center gap-2">{c.ev.map((e) => <Chip key={e.label} kind="info" icon={e.type === "doc" ? FileText : Activity} onClick={() => followEvidence(e)} title="Open where this came from">{e.label}</Chip>)}</div>}
-        {c.link && todo && <div className="flex flex-col items-start gap-2" style={{ marginTop: c.ev.length ? 12 : 0 }}>{c.fax && REPLIES[c.fax] && <ClinicFax c={c} />}{req.fsm === "MISSING_DOCS" && <FixByHand link={c.link} />}</div>}
+        {c.link && todo && <div className="flex flex-col items-start gap-2" style={{ marginTop: c.ev.length ? 12 : 0 }}>{c.fax && REPLIES[c.fax] && <ProofFax c={c} />}{req.fsm === "MISSING_DOCS" && <FixByHand link={c.link} />}</div>}
         {c.id === "c4" && <>
           {cs.attestation && <p style={{ ...p, color: t.text }}>“{cs.attestation.rationale}”<br /><span style={{ color: t.text2 }}>{`${PRESCRIBER.name}, ${niceDay(isoDay(cs.attestation.at))}`}</span></p>}
           {cs.attestation ? <Btn small icon={Eye} onClick={() => setModal(true)}>View signature</Btn>
@@ -179,7 +185,7 @@ function Requirement({ c, next }) {
 }
 
 function PaFooter() {
-  const { t, req, cs, requestId, submitPa, act, busy } = useApp();
+  const { t, s, now, req, cs, requestId, submitPa, goToFax, act, busy } = useApp();
   const gaps = cs.criteria.filter((c) => !isDone(c));
   const line = (text, c) => <p style={{ margin: "0 0 8px", fontSize: 11, lineHeight: "16px", color: c || t.text2 }}>{text}</p>;
   const move = (to, role, action) => act.send({ type: "MOVE", caseId: requestId, to, role, action });
@@ -188,19 +194,56 @@ function PaFooter() {
       return <>{line("All 4 criteria met.", t.ok)}<Btn full kind="primary" icon={busy ? Loader2 : Send} spin={busy} disabled={busy} onClick={submitPa}>{busy ? "Sending…" : "Submit to payer"}</Btn></>;
     case "SUBMITTED":
       return line("Submitted. Waiting for payer receipt…");
-    case "PENDING_PAYER":
-      return <>{line("Demo: simulate the payer determination.")}<div className="grid grid-cols-2 gap-2">
-        <Btn kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Payer determination received")}>Approve</Btn>
-        <Btn kind="danger" icon={X} onClick={() => move("DENIED", "FHIR Adapter", "Payer determination received")}>Deny</Btn></div></>;
-    case "APPROVED":
-      return <p className="flex items-center gap-2 font-semibold" style={{ margin: 0, fontSize: 12, color: t.ok }}><CheckCircle2 size={16} className="shrink-0" />Approved. Auth no. {req.ref}</p>;
+    case "PENDING_PAYER": {
+      const ask = infoRequest(s, requestId);
+      return <>
+        {ask && <div style={{ marginBottom: 12 }}>{line(`The payer needs more information by ${clockTime(ask.deadline)} today.`, t.gap)}<Btn full kind="primary" icon={Printer} onClick={() => goToFax(ask.id)}>Respond in Faxes</Btn></div>}
+        {line("Demo: simulate the payer determination.")}<div className="grid grid-cols-2 gap-2">
+          <Btn kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Payer determination received")}>Approve</Btn>
+          <Btn kind="danger" icon={X} onClick={() => move("DENIED", "FHIR Adapter", "Payer determination received")}>Deny</Btn></div></>;
+    }
+    case "APPROVED": {
+      const steps = followUps(cs);
+      const next = steps.find((f) => !f.at);
+      const due = renewalDue(cs, now());
+      return <>
+        <p className="flex items-center gap-2 font-semibold" style={{ margin: "0 0 8px", fontSize: 12, color: t.ok }}><CheckCircle2 size={16} className="shrink-0" />{next ? "Approved. Close the request:" : "Approved and closed"}</p>
+        <div className="grid grid-cols-2 gap-2">{steps.map((f) => (f.at
+          ? <Status key={f.who} kind="ok">{f.done} {niceDay(isoDay(f.at)).split(",")[0]}</Status>
+          : <Btn key={f.who} kind={f === next ? "primary" : "secondary"} onClick={() => act.notify(requestId, f.who)}>{f.label}</Btn>))}</div>
+        {!next && !req.service && <div style={{ marginTop: 12 }}>{due && line(`This approval ends in ${authOf(cs, now()).left} days.`, t.gap)}<Btn full kind={due ? "primary" : "secondary"} onClick={() => act.renew(requestId)}>Start renewal</Btn></div>}
+      </>;
+    }
     case "DENIED":
-      return <>{line(`Denied: ${cs.denied}.`, t.bad)}<Btn full kind="primary" icon={FileText} onClick={() => move("APPEAL", "Tech", "Appeal started")}>Start appeal</Btn></>;
+      return <>
+        {line(`Denied: ${cs.denied}. Appeal by ${niceDay(appealBy(s, cs))}.`, t.bad)}
+        {cs.p2p === "REQUESTED" ? <>
+          {line("Peer-to-peer requested: the provider speaks with the payer's reviewer. Demo: simulate the outcome.")}
+          <div className="grid grid-cols-2 gap-2"><Btn kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Denial overturned after peer-to-peer")}>Overturned</Btn><Btn kind="danger" icon={X} onClick={() => act.send({ type: "P2P", caseId: requestId, upheld: true })}>Upheld</Btn></div>
+        </> : <>
+          {cs.p2p === "UPHELD" && line("The denial was upheld after the peer-to-peer.")}
+          <div className="flex flex-wrap gap-2">{!cs.p2p && <Btn onClick={() => act.send({ type: "P2P", caseId: requestId })} style={{ flex: "1 1 150px" }}>Request peer-to-peer</Btn>}<Btn kind="primary" icon={FileText} onClick={() => move("APPEAL", "Tech", "Appeal started")} style={{ flex: "1 1 120px" }}>Start appeal</Btn></div>
+        </>}
+      </>;
     case "APPEAL":
       return <><p className="font-semibold" style={{ margin: "0 0 4px", fontSize: 12, color: t.gap }}>Appeal started</p>{line(req.appeal)}<Btn full kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Appeal approved")}>Simulate appeal approval</Btn></>;
     default:
       return <>{line(`${gaps.length} ${gaps.length === 1 ? "criterion" : "criteria"} not met. Cannot submit yet.`)}<Btn full icon={Lock} disabled>Submit to payer</Btn></>;
   }
+}
+
+/* The approval in force. It stays in view while a renewal is prepared. */
+function Approval() {
+  const { t, now, cs, req } = useApp();
+  const auth = authOf(cs, now());
+  if (!auth) return null;
+  const rows = [["Authorization no.", auth.number], ["Valid", `${niceDay(auth.from)} to ${niceDay(auth.to)}`], req.service ? ["Location", req.order.sig.split(", ")[1] || "Not specified"] : ["Quantity", req.order.qty]];
+  return (
+    <section aria-label="Authorization" className="shrink-0" style={{ margin: "0 16px 16px", padding: 12, borderRadius: 6, border: `1px solid ${t.border}`, backgroundColor: t.raised }}>
+      <h3 className="font-semibold" style={{ margin: "0 0 4px", fontSize: 13, color: t.text }}>{cs.fsm === "APPROVED" ? "Authorization" : "Current authorization"}</h3>
+      <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 16, rowGap: 2, fontSize: 12, lineHeight: "18px" }}>{rows.map(([k, v]) => [<dt key={k} style={{ color: t.text2 }}>{k}</dt>, <dd key={`${k}v`} style={{ margin: 0, color: t.text }}>{v}</dd>])}</dl>
+    </section>
+  );
 }
 
 /* Nothing to show yet: no patient is open, or the patient needs no approval. */
@@ -210,12 +253,12 @@ function Empty() {
     <div className="flex-1 flex flex-col items-center justify-center text-center" style={{ padding: 32 }}>
       <Tile kind="info" icon={ClipboardCheck} size={44} />
       <p className="font-semibold" style={{ margin: "16px 0 4px", fontSize: 13 }}>{pc ? "No prior authorizations" : "No patient selected"}</p>
-      <p style={{ margin: 0, maxWidth: 260, fontSize: 12, lineHeight: "18px", color: t.text2 }}>{pc ? `Open a medication to start one.` : "Select a patient to view prior authorizations."}</p>
+      <p style={{ margin: 0, maxWidth: 260, fontSize: 12, lineHeight: "18px", color: t.text2 }}>{pc ? `Open a medication or order to start one.` : "Select a patient to view prior authorizations."}</p>
     </div>
   );
 }
 
-/* One tab for each of the open patient's medications that needs prior authorization. */
+/* One tab for each of the open patient's orders that needs prior authorization. */
 function RequestTabs() {
   const { s, pc, requestId, openRequest } = useApp();
   const mine = requestsOf(s.cases, pc.id);
@@ -231,11 +274,12 @@ function Request({ width }) {
     <RequestTabs />
     <div ref={paRef} className="ac-scroll flex-1 flex flex-col">
       <div className="shrink-0" style={{ padding: "12px 16px 0" }}>
-        <h3><button type="button" title="Open this medication" onClick={() => openRecord(req.med)} className="inline-flex items-center gap-1 font-semibold text-left" style={{ fontSize: 14, lineHeight: "20px", letterSpacing: "-.01em", color: t.text }}>{req.order.brief}<ChevronRight size={16} className="shrink-0" aria-hidden="true" /></button></h3>
+        <h3><button type="button" title="Open this order" onClick={() => openRecord(req.med)} className="inline-flex items-center gap-1 font-semibold text-left" style={{ fontSize: 14, lineHeight: "20px", letterSpacing: "-.01em", color: t.text }}>{req.order.brief}<ChevronRight size={16} className="shrink-0" aria-hidden="true" /></button></h3>
         <p style={{ margin: "2px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>For <button type="button" onClick={() => openRecord(pc.id)} className="font-medium underline" style={{ color: t.accent }}>{pc.name}</button>, {coverage ? <button type="button" onClick={() => openRecord(coverage.id)} className="font-medium underline text-left" style={{ color: t.accent }}>{coverage.name}</button> : "no insurance on file"}</p>
       </div>
       <div className="shrink-0" style={{ padding: "14px 8px" }}><Stepper fsm={cs.fsm} compact={width < 375} /></div>
       {ai && ai.where === "pa" && ai.requestId === requestId && <div className="shrink-0" style={{ padding: "0 16px 16px" }}><AiStrip ai={ai} /></div>}
+      <Approval />
       <section className="shrink-0" aria-label="Payer criteria" style={{ borderBottom: `1px solid ${t.border}` }}>
         <div className="flex items-baseline justify-between" style={{ padding: "2px 16px 8px" }}>
           <h3 className="font-semibold" style={{ fontSize: 13, color: t.text }}>Payer criteria</h3>
@@ -244,7 +288,7 @@ function Request({ width }) {
         <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.map((c) => <Requirement key={`${requestId}-${c.id}-${c.status}-${c === next}`} c={c} next={c === next} />)}</ol>
       </section>
       <SendRoute />
-      <p className="shrink-0" style={{ margin: 0, padding: "0 16px 16px", fontSize: 11, lineHeight: "16px", color: t.text2 }}>AuthCare does not make clinical decisions or sign for prescribers.</p>
+      <p className="shrink-0" style={{ margin: 0, padding: "0 16px 16px", fontSize: 11, lineHeight: "16px", color: t.text2 }}>AuthCare does not make clinical decisions or sign for providers.</p>
     </div>
     <footer data-flash="c:footer" className={`shrink-0 ${flashCls("c:footer")}`} style={{ padding: "12px 16px 16px", borderTop: `1px solid ${t.border}` }}><PaFooter /></footer>
   </>;

@@ -1,67 +1,72 @@
 import { BASE, ts } from "../lib/time.js";
 
-/* The office fax machine: everything received or sent, whichever patient is open. All synthetic. */
+/* The prior authorization team's fax machine: everything received or sent, whichever patient is open. All synthetic. */
 export const LAB_LIMIT = 90;
 export const CORR_MAYA = "CORR-MAYA-01";
 export const PRESCRIBER = { name: "Dr. Daniel Okafor, MD", npi: "1000000004", fax: "(555) 014-2280" };
 
+export const TEAM = "Prior Authorization Team";
+export const HOSPITAL = "Fairhaven Demo Hospital";
+export const PHARMACY = "Elm Street Pharmacy, (555) 019-3300";
+export const LAB = { name: "Cedar Lane Laboratory", fax: "(555) 017-4402" };
+
 export const F = (k, v, extra) => ({ k, v, ...extra });
 const MAYA = [F("patientName", "Maya Alvarez"), F("dob", "1978-04-12")];
-const BIND_ORDER = { crit: "c1", page: 1, label: "Order sheet, page 1" };
+const BIND_PROBLEMS = { crit: "c1", page: 1, label: "Outside problem list, page 1" };
 const BIND_HISTORY = { crit: "c2", page: 2, label: "Medication history, page 2" };
 
-const PAGE_ORDER = {
-  title: "Referral / Order Sheet", from: "(555) 014-2280", rows: [
-    ["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Drug", "Mounjaro 2.5 mg/0.5 mL", true], ["NDC", "0002-1506-80", true],
-    ["Sig", "2.5 mg SQ once weekly x 4 weeks"], ["Qty", "2 mL (4 pens) / 28 days"], ["Dx", "E11.65, Z79.84"]], sign: "D. Okafor",
+const PAGE_PROBLEMS = {
+  title: "Problem List", from: "Westbrook Family Medicine", rows: [
+    ["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Diagnosis", "Type 2 diabetes", true], ["ICD-10-CM", "E11.65", true],
+    ["Also listed", "L70.0, Z79.84"], ["Allergies", "None documented"]], sign: "R. Lindholm",
 };
 const PAGE_HISTORY = {
-  title: "Medication & Lab History", from: "(555) 014-2280", rows: [
+  title: "Medication & Lab History", from: "Westbrook Family Medicine", rows: [
     ["Patient", "Maya Alvarez"], ["Current", "Metformin HCl 1000 mg tab", true], ["Fills", "120 days, Aug–Nov 2026", true],
-    ["HbA1c", "8.4%  (2026-06-14)"], ["Allergies", "None documented"]], body: 4,
+    ["HbA1c", "8.4%  (2026-06-14)"]], body: 4,
 };
 
 export const QUEUE = [
   {
-    id: "FAX-101", dir: "INBOUND", channel: "FAX", cat: "FAX_RX", status: "NEW", conf: 0.97, at: ts("2026-12-08T09:12"), who: "Maya Alvarez",
-    title: "Referral and order (2 pages)", pages: [PAGE_ORDER, PAGE_HISTORY], splittable: true, binds: [BIND_ORDER, BIND_HISTORY],
-    fields: [...MAYA, F("drugName", "Mounjaro 2.5 mg/0.5 mL"), F("ndc", "0002-1506-80"), F("4548-4 / HbA1c", "8.4%")],
+    id: "FAX-101", dir: "INBOUND", channel: "FAX", cat: "MEDICAL_RECORDS", status: "NEW", conf: 0.97, at: ts("2026-12-08T09:12"), who: "Maya Alvarez",
+    title: "Outside records (2 pages)", pages: [PAGE_PROBLEMS, PAGE_HISTORY], splittable: true, binds: [BIND_PROBLEMS, BIND_HISTORY],
+    fields: [...MAYA, F("diagnosis", "E11.65 Type 2 diabetes"), F("4548-4 / HbA1c", "8.4%")],
   },
   {
-    id: "FAX-102", dir: "INBOUND", channel: "FAX", cat: "INSURANCE_AUDIT", status: "NEW", conf: 0.95, at: ts("2026-12-08T08:31"), who: "Marcus Chen",
-    title: "Payer audit notice", deadline: BASE + (4 * 3600 + 18 * 60 + 22) * 1000,
-    pages: [{ title: "Documentation Audit Notice", from: "Meridian Health PPO", rows: [["Member", "Marcus Chen"], ["Claim", "Ozempic 1 mg"], ["Request", "Proof of delivery + Rx image"], ["Respond by", "2026-12-08 13:59", true]], body: 5 }],
-    fields: [F("patientName", "Marcus Chen"), F("drugName", "Ozempic 1 mg"), F("requestType", "Proof of delivery + Rx image"), F("responseDue", "2026-12-08 13:59")],
+    id: "FAX-102", dir: "INBOUND", channel: "FAX", cat: "PAYER_REQUEST", status: "NEW", conf: 0.95, at: ts("2026-12-08T08:31"), who: "Marcus Chen", asks: "pa-repatha", request: "pa-repatha",
+    title: "Payer request for information", deadline: BASE + (4 * 3600 + 18 * 60 + 22) * 1000,
+    pages: [{ title: "Request for Additional Information", from: "Meridian Health PPO", rows: [["Member", "Marcus Chen"], ["Request", "Repatha 140 mg/mL"], ["Send", "Statin fill history + LDL result", true], ["Respond by", "2026-12-08 13:59", true]], body: 5 }],
+    fields: [F("patientName", "Marcus Chen"), F("drugName", "Repatha 140 mg/mL"), F("requestType", "Statin fill history + LDL result"), F("responseDue", "2026-12-08 13:59")],
   },
   {
-    id: "FAX-103", dir: "INBOUND", channel: "FAX", cat: "FAX_RX", status: "IN_PROGRESS", conf: 0.62, at: ts("2026-12-08T08:05"), who: "Maya Alvarez (unconfirmed)",
-    title: "Handwritten Rx: metformin", hitl: true, binds: [{ crit: "c2", page: 1, label: "Handwritten prescription, page 1" }],
-    pages: [{ title: "Rx", hand: true, from: "(555) 014-2280", rows: [["Name", "Maya Alvar z"], ["DOB", "4/12/78"], ["Rx", "Metformin 10 0 mg", true], ["Sig", "1 tab BID w/ food"], ["Qty", "60"]], sign: "D Okafor" }],
+    id: "FAX-103", dir: "INBOUND", channel: "FAX", cat: "MEDICAL_RECORDS", status: "IN_PROGRESS", conf: 0.62, at: ts("2026-12-08T08:05"), who: "Maya Alvarez (unconfirmed)",
+    title: "Handwritten record: metformin", hitl: true, binds: [{ crit: "c2", page: 1, label: "Handwritten medication record, page 1" }],
+    pages: [{ title: "Medication record", hand: true, from: "Westbrook Family Medicine", rows: [["Name", "Maya Alvar z"], ["DOB", "4/12/78"], ["Drug", "Metformin 10 0 mg", true], ["Sig", "1 tab BID w/ food"], ["Qty", "60"]], sign: "R Lindholm" }],
     fields: [F("patientName", "Maya Alvar?z", { suggest: "Maya Alvarez" }), F("dob", "1978-04-12"), F("drugName", "Metformin HCl 10?0 mg", { suggest: "Metformin HCl 1000 mg" }), F("quantity", "60 tablets")],
   },
   {
     id: "FAX-104", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at: ts("2026-12-07T15:41"), who: "Marcus Chen",
-    title: "Progress notes request", corr: "CORR-77", disposition: "DELIVERED",
-    pages: [{ title: "Chart Notes Request", from: "AuthCare Intake", rows: [["To", "Dr. Okafor"], ["Fax", "(555) 014-2280"], ["Patient", "Marcus Chen"], ["Need", "Nov + Dec visit notes", true], ["Ref", "CORR-77"]], body: 3 }],
+    request: "pa-repatha", title: "Cardiology notes request", corr: "CORR-77", disposition: "DELIVERED",
+    pages: [{ title: "Chart Notes Request", from: TEAM, rows: [["To", "Harbor Cardiology"], ["Fax", "(555) 018-3310"], ["Patient", "Marcus Chen"], ["Need", "Nov + Dec visit notes", true], ["Ref", "CORR-77"]], body: 3 }],
     fields: [F("patientName", "Marcus Chen"), F("requested", "Nov + Dec visit notes"), F("correlationId", "CORR-77")],
   },
   {
     id: "FAX-108", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at: ts("2026-12-07T16:12"), who: "Priya Nair",
     title: "Outside records request: rizatriptan", corr: "CORR-82", disposition: "DELIVERED", canReply: true,
-    pages: [{ title: "Medication Records Request", from: "AuthCare Intake", rows: [["To", "Lakeside Clinic"], ["Fax", "(555) 016-7741"], ["Patient", "Priya Nair"], ["Need", "Rizatriptan dates and dose", true], ["Ref", "CORR-82"]], body: 3 }],
+    pages: [{ title: "Medication Records Request", from: TEAM, rows: [["To", "Lakeside Clinic"], ["Fax", "(555) 016-7741"], ["Patient", "Priya Nair"], ["Need", "Rizatriptan dates and dose", true], ["Ref", "CORR-82"]], body: 3 }],
     fields: [F("patientName", "Priya Nair"), F("requested", "Rizatriptan dates and dose"), F("correlationId", "CORR-82")],
   },
   {
     id: "FAX-105", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "ATTACHED_TO_PA", conf: 0.94, at: ts("2026-12-08T07:52"), who: "Marcus Chen",
-    title: "Progress note, Nov 30", corr: "CORR-77",
-    pages: [{ title: "Chart Note Reply", from: "(555) 014-2280", rows: [["Patient", "Marcus Chen"], ["Visit", "2026-11-30"], ["HbA1c", "8.9%  (2026-11-10)", true], ["Dec note", "To follow after visit"], ["Ref", "CORR-77"]], sign: "D. Okafor", body: 2 }],
-    fields: [F("patientName", "Marcus Chen"), F("visitDate", "2026-11-30"), F("4548-4 / HbA1c", "8.9%"), F("correlationId", "CORR-77")],
+    request: "pa-repatha", title: "Cardiology note, Nov 18", corr: "CORR-77",
+    pages: [{ title: "Chart Note Reply", from: "Harbor Cardiology", rows: [["Patient", "Marcus Chen"], ["Visit", "2026-11-18"], ["LDL", "118 mg/dL  (2026-11-10)", true], ["Dec note", "To follow after visit"], ["Ref", "CORR-77"]], sign: "T. Reyes", body: 2 }],
+    fields: [F("patientName", "Marcus Chen"), F("visitDate", "2026-11-18"), F("ldl", "118 mg/dL"), F("correlationId", "CORR-77")],
   },
   {
-    id: "VM-106", dir: "INBOUND", channel: "VOICEMAIL", cat: "REFILL_REQUEST", status: "NEW", conf: 0.91, at: ts("2026-12-08T07:18"), who: "Maya Alvarez",
-    title: "Metformin refill request", refill: "med-alvarez-metformin-1000-mg",
-    transcript: [["Hi, this is", 0], ["Maya Alvarez", 2, 1], ["calling about my", 5], ["metformin", 8, 1], ["refill. I have about", 10], ["five days left", 13, 1], ["and I'd like to", 16], ["pick it up Thursday", 18, 1], ["if that works. Thank you.", 21]],
-    fields: [...MAYA.slice(0, 1), F("drugName", "Metformin HCl 1000 mg"), F("daysRemaining", "5"), F("pickup", "Thursday")],
+    id: "VM-106", dir: "INBOUND", channel: "VOICEMAIL", cat: "PATIENT_CALL", status: "NEW", conf: 0.91, at: ts("2026-12-08T07:18"), who: "Maya Alvarez",
+    title: "Patient call: Mounjaro status", request: "pa-mounjaro",
+    transcript: [["Hi, this is", 0], ["Maya Alvarez", 2, 1], ["calling about my", 5], ["Mounjaro", 8, 1], ["prescription. The pharmacy says it", 10], ["needs approval", 13, 1], ["from my insurance. Can you", 16], ["call me back", 18, 1], ["with an update? Thank you.", 21]],
+    fields: [...MAYA.slice(0, 1), F("drugName", "Mounjaro 2.5 mg/0.5 mL"), F("requested", "Call back with prior authorization status")],
   },
   {
     id: "EM-107", dir: "INBOUND", channel: "EMAIL", cat: "PROMOTIONAL_SPAM", status: "RESOLVED", conf: 0.99, at: ts("2026-12-07T17:26"), who: "Vendor mailing list",
@@ -71,13 +76,13 @@ export const QUEUE = [
   },
 ];
 
-/* What the clinic sends back when the demo plays a reply. `adds` is the record filed to the chart once staff accept the fax. */
+/* What comes back when the demo plays a reply. `adds` is the record filed to the chart once staff accept the fax. */
 export const REPLIES = {
   "OUT-201": {
     item: {
       id: "FAX-202", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "NEW", conf: 0.96, who: "Maya Alvarez",
       title: "Lab report: HbA1c", corr: CORR_MAYA, binds: [{ crit: "c3", page: 1 }],
-      pages: [{ title: "Laboratory Report", from: "(555) 014-2280", rows: [["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Collected", "2026-12-02"], ["LOINC", "4548-4"], ["HbA1c", "8.1%   HIGH", true], ["Ref range", "4.0 – 5.6%"], ["Ref", CORR_MAYA]], sign: "D. Okafor", body: 2 }],
+      pages: [{ title: "Laboratory Report", from: LAB.name, rows: [["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Collected", "2026-12-02"], ["LOINC", "4548-4"], ["HbA1c", "8.1%   HIGH", true], ["Ref range", "4.0 – 5.6%"], ["Ref", CORR_MAYA]], sign: "M. Abara", body: 2 }],
       fields: [...MAYA, F("loinc", "4548-4"), F("value", "8.1%"), F("collected", "2026-12-02")],
     },
   },

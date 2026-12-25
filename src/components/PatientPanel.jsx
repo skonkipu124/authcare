@@ -3,7 +3,8 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Send } from "lu
 import { useApp } from "../context.js";
 import { ageOn, monthOf, niceDay } from "../lib/time.js";
 import { HISTORY_KINDS, historyOf } from "../lib/history.js";
-import { TYPES, coverageOf, findRecords, orderOf, recordsOf, relevantRequest, titleOf } from "../lib/records.js";
+import { TYPES, coverageOf, findRecords, orderOf, recordsOf, titleOf } from "../lib/records.js";
+import { WORK_FILTERS, authOf, nextStep, relevantRequest, renewalDue } from "../lib/worklist.js";
 import { human, tone, FSM_TONE } from "../lib/labels.js";
 import RecordForm from "./RecordForm.jsx";
 import RecordPage, { AddBtn, RecordRow, Row, Section, statusOf } from "./RecordPage.jsx";
@@ -11,24 +12,26 @@ import { Btn, SearchBox, Status } from "./ui.jsx";
 
 /* Middle panel: the patient list, one patient's record, or one opened item. */
 
-const TABS = [["orders", "Summary"], ["history", "History"], ["med", "Medications"], ["test", "Results"], ["condition", "Problems"], ["visit", "Encounters"]];
+const TABS = [["orders", "Summary"], ["history", "History"], ["med", "Medications"], ["service", "Orders"], ["test", "Results"], ["condition", "Problems"], ["visit", "Encounters"]];
 
 /* The banner on the overview follows the request. */
-function requestNews(req, fsm) {
-  switch (fsm) {
-    case "APPROVED": return { kind: "ok", icon: CheckCircle2, title: "is approved.", text: "Covered by the payer." };
+function requestNews(req, cs, now) {
+  switch (cs.fsm) {
+    case "APPROVED": return renewalDue(cs, now)
+      ? { kind: "gap", icon: AlertTriangle, title: "is due for renewal.", text: `The approval ends ${niceDay(authOf(cs, now).to)}.` }
+      : { kind: "ok", icon: CheckCircle2, title: "is approved.", text: `Valid through ${niceDay(authOf(cs, now).to)}.` };
     case "SUBMITTED": case "PENDING_PAYER": return { kind: "info", icon: Send, title: "is pending payer review.", text: "Submitted, awaiting determination." };
-    case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: "Appeal available." };
+    case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: "Peer-to-peer or appeal available." };
     case "READY_TO_SUBMIT": return { kind: "info", icon: Send, title: "is ready to submit.", text: "All payer criteria are met." };
     case "APPEAL": return { kind: "info", icon: Send, title: "is being appealed.", text: "Awaiting redetermination." };
-    default: return { kind: "gap", icon: AlertTriangle, title: req.trigger ? "claim rejected." : "needs prior authorization.", text: req.trigger || "Supporting documentation is needed." };
+    default: return { kind: "gap", icon: AlertTriangle, title: cs.renewal ? "is being renewed." : "needs prior authorization.", text: (!cs.renewal && req.trigger) || "Supporting documentation is needed." };
   }
 }
 
 function Overview() {
-  const { t, s, pc, req, cs, requestId, openRequest } = useApp();
+  const { t, s, now, pc, req, cs, requestId, openRequest } = useApp();
   const of = (type) => recordsOf(s.records, pc.id, type);
-  const news = cs && requestNews(req, cs.fsm);
+  const news = cs && requestNews(req, cs, now());
   const plan = coverageOf(s.records, pc.id);
   return <>
     {news && <button type="button" onClick={() => openRequest(requestId)} className="flex gap-3 text-left w-full" style={{ borderRadius: 6, padding: "8px 12px", fontSize: 12, lineHeight: "18px", color: t.text, backgroundColor: tone(t, news.kind).backgroundColor }}>
@@ -37,13 +40,19 @@ function Overview() {
       <ChevronRight size={15} className="shrink-0" aria-hidden="true" style={{ marginTop: 3 }} />
     </button>}
     <Section title="Medications" add={<AddBtn type="med" />} empty="No medications on file.">{of("med").map((r) => <RecordRow key={r.id} r={r} />)}</Section>
+    {of("service").length > 0 && <Section title="Orders" add={<AddBtn type="service" />}>{of("service").map((r) => <RecordRow key={r.id} r={r} />)}</Section>}
     <Section title="Recent results" add={<AddBtn type="test" />} empty="No results on file.">{of("test").slice(0, 3).map((r) => <RecordRow key={r.id} r={r} />)}</Section>
     <Section title="Allergies" add={<AddBtn type="allergy" />} empty="No allergies documented.">{of("allergy").map((r) => <RecordRow key={r.id} r={r} />)}</Section>
     <Section title="Insurance" add={!plan && <AddBtn type="coverage" />} empty="No insurance on file.">{plan && <RecordRow key={plan.id} r={plan} />}</Section>
   </>;
 }
 
-const KIND_NAME = { visit: "Encounter", test: "Result", med: "Medication", doc: "Fax", pa: "Prior auth" };
+function FilterChip({ on, onClick, children }) {
+  const { t } = useApp();
+  return <button type="button" aria-pressed={on} onClick={onClick} className="ac-press rounded-full font-medium" style={{ fontSize: 11, lineHeight: "16px", padding: "5px 12px", color: on ? t.accentInk : t.text2, backgroundColor: on ? t.accent : t.panel, border: `1px solid ${on ? t.accent : t.border}` }}>{children}</button>;
+}
+
+const KIND_NAME = { visit: "Encounter", test: "Result", med: "Medication", service: "Order", doc: "Fax", pa: "Prior auth" };
 function Timeline() {
   const { t, s, pc, openRecord, openRequest, openDoc } = useApp();
   const [kind, setKind] = useState("all");
@@ -53,7 +62,7 @@ function Timeline() {
   return <>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
       {HISTORY_KINDS.filter(([k]) => k === "all" || all.some((r) => r.kind === k)).map(([k, l]) => (
-        <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className="ac-press rounded-full font-medium" style={{ fontSize: 11, lineHeight: "16px", padding: "5px 12px", color: kind === k ? t.accentInk : t.text2, backgroundColor: kind === k ? t.accent : t.panel, border: `1px solid ${kind === k ? t.accent : t.border}` }}>{l}</button>
+        <FilterChip key={k} on={kind === k} onClick={() => setKind(k)}>{l}</FilterChip>
       ))}
     </div>
     <ol aria-label="History, newest first" style={{ margin: 0, padding: 0, listStyle: "none" }}>
@@ -131,6 +140,7 @@ function Glance({ p }) {
   return (
     <div className="ac-fade ac-glance">
       <Section title="Medications" add={<AddBtn type="med" />} empty="No medications on file.">{of("med").map((r) => <RecordRow key={r.id} r={r} on={!!requestId && s.cases[requestId].med === r.id} />)}</Section>
+      {of("service").length > 0 && <div style={{ marginTop: 10 }}><Section title="Orders" add={<AddBtn type="service" />}>{of("service").map((r) => <RecordRow key={r.id} r={r} on={!!requestId && s.cases[requestId].med === r.id} />)}</Section></div>}
       <div className="ac-facts overflow-hidden" style={{ marginTop: 10, border: `1px solid ${t.border}`, borderRadius: 6, backgroundColor: t.border }}>
         <Fact label="Demographics" value={p.phone || "No phone on file"} onClick={go(p)} />
         <Fact label="Insurance" value={plan ? plan.name : "Add insurance"} onClick={go(plan, "coverage")} />
@@ -145,10 +155,14 @@ function Glance({ p }) {
 }
 
 function PatientList() {
-  const { t, s, now, term, patientId, openPatient, closePatient, openRecord, openForm } = useApp();
+  const { t, s, now, term, work, setWork, patientId, requestId, openPatient, closePatient, openRecord, openForm } = useApp();
   const box = useRef(null);
   const q = term.trim().toLowerCase();
-  const list = Object.values(s.records).filter((r) => r.type === "patient" && (!q || [r.name, r.mrn, r.reason, r.dob, niceDay(r.dob)].join(" ").toLowerCase().includes(q)));
+  const at = now();
+  const people = Object.values(s.records).filter((r) => r.type === "patient");
+  const inGroup = (p, g) => g === "all" || !!relevantRequest(s, p.id, at, g);
+  /* The open patient stays listed after a step moves the request to another group. */
+  const list = people.filter((r) => (r.id === patientId || q || inGroup(r, work)) && (!q || [r.name, r.mrn, r.reason, r.dob, niceDay(r.dob)].join(" ").toLowerCase().includes(q)));
   const hits = findRecords(s.records, term);
   /* The row above may have just collapsed, so bring the opened one back into view. */
   useEffect(() => {
@@ -165,18 +179,21 @@ function PatientList() {
           <h1 className="font-bold" style={{ fontSize: 18, lineHeight: "24px", letterSpacing: "-.015em" }}>Patients</h1><span className="flex-1" style={{ fontSize: 12, color: t.text2 }}>{list.length}</span>
           <Btn small onClick={() => openForm("patient")}>New patient</Btn>
         </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Show patients" style={{ padding: "0 20px 10px" }}>
+          {WORK_FILTERS.map(([k, l]) => <FilterChip key={k} on={work === k} onClick={() => setWork(k)}>{l} {people.filter((p) => inGroup(p, k)).length}</FilterChip>)}
+        </div>
         <ul aria-label="Patients" style={{ margin: 0, padding: 0, listStyle: "none" }}>
           {list.map((p) => {
             const open = p.id === patientId;
-            const main = s.cases[relevantRequest(s.cases, p.id)];
+            const main = s.cases[open && requestId ? requestId : relevantRequest(s, p.id, at, work) || relevantRequest(s, p.id, at)];
             return (
               <li key={p.id} data-open={open || undefined} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: open ? t.sub : undefined }}>
-                <button type="button" aria-expanded={open} onClick={() => (open ? closePatient() : openPatient(p.id))} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "7px 20px", outlineOffset: -2 }}>
+                <button type="button" aria-expanded={open} onClick={() => (open ? closePatient() : openPatient(p.id, main ? main.id : null))} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "7px 20px", outlineOffset: -2 }}>
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold" style={{ fontSize: 13, lineHeight: "18px", color: t.text }}>{p.name}</span>
                     <span className="block" style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>{ageOn(p.dob, now())} {p.sex[0]}, DOB {niceDay(p.dob)}, <span className="whitespace-nowrap">{p.mrn}</span>{p.reason && <><br />{p.reason}</>}</span>
                   </span>
-                  {main && <span className="shrink-0 text-right"><Status kind={FSM_TONE[main.fsm]}>{human(main.fsm)}</Status><span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{orderOf(s.records, main).short}</span></span>}
+                  {main && <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={FSM_TONE[main.fsm]}>{human(main.fsm)}</Status><span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{orderOf(s.records, main).short}<br />{nextStep(s, main, at).text}</span></span>}
                   <ChevronDown size={16} color={t.muted} aria-hidden="true" className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
                 </button>
                 {open && <Glance p={p} />}
@@ -185,7 +202,7 @@ function PatientList() {
           })}
         </ul>
         {hits.length > 0 && <div style={{ padding: "20px 20px 0" }}><Section title={`Chart results (${hits.length})`}>{hits.slice(0, 12).map((r) => <Row key={r.id} title={r.type === "test" ? `${r.name} ${r.value}` : titleOf(r)} sub={`${TYPES[r.type].one}, ${s.records[r.pid].name}`} status={statusOf(r, s.cases)} onClick={() => openRecord(r.id)} />)}</Section></div>}
-        {!list.length && !hits.length && <p className="text-center" style={{ margin: 0, padding: "40px 16px", fontSize: 12, color: t.text2 }}>No matches. Search by name, MRN, medication, result or problem.</p>}
+        {!list.length && !hits.length && <p className="text-center" style={{ margin: 0, padding: "40px 16px", fontSize: 12, color: t.text2 }}>{q ? "No matches. Search by name, MRN, medication, result or problem." : "No patients here right now."}</p>}
       </div>
     </div>
   );

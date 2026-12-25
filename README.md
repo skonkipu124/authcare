@@ -1,6 +1,6 @@
 # AuthCare
 
-AuthCare is an interactive demo of a prior authorization workspace for clinics and pharmacies. Faxes are on the left, patients in the middle and prior authorization on the right. Every medication, result, problem, allergy, encounter and insurance plan is a record you can open, edit and follow to the records it is connected to. AuthCare gathers what a payer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
+AuthCare is an interactive demo of a prior authorization workspace for hospital prior authorization specialists. Faxes are on the left, patients in the middle and prior authorization on the right. Every medication, result, problem, allergy, encounter and insurance plan is a record you can open, edit and follow to the records it is connected to. AuthCare gathers what a payer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
 
 **All data is synthetic.** There are no real patients, no backend and no network calls. Changes are kept only in your own browser. Do not enter real patient information. AuthCare is not a medical device and must not be used for care.
 
@@ -10,18 +10,18 @@ AuthCare is an interactive demo of a prior authorization workspace for clinics a
 
 **[Open the live demo](https://authcare.vercel.app)**
 
-A guide bar at the top of the app leads through the story. Choose **Open Maya**, then follow the six steps:
+A guide bar at the top of the app leads through the story. Choose **Open Maya**, then follow the seven steps:
 
-1. Request a new HbA1c from the clinic.
-2. Faxes opens on the sent fax. Simulate the clinic's reply there.
+1. Request a new HbA1c from the outside lab.
+2. Faxes opens on the sent fax. Simulate the lab's reply there.
 3. Attach the reply. You return to the prior authorization with the document on it.
-4. Choose the clinical rationale and sign as the prescriber.
+4. Choose the clinical rationale and sign as the provider.
 5. Submit the request.
 6. Simulate the payer, and approve or deny it.
 
 Then use it like software:
 
-- Open any medication to refill, edit, discontinue or remove it, or to start a prior authorization.
+- Open any medication to send a refill, edit, discontinue or remove it, or to start a prior authorization.
 - Enter a result and watch the request that needs it update.
 - Add a patient, search across records, or send a fax.
 - Choose **View FHIR** on a record, or **Export FHIR** on a patient, to get the data as FHIR R4 JSON.

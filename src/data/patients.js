@@ -1,6 +1,6 @@
 /* Synthetic patients as they are at the start. The app turns them into linked records (see lib/records.js).
    A medication with `pa` needs prior authorization (see requests.js), and `for` is the condition it treats.
-   `fills` lists refill dates and days supplied. Requested medications have no refills until approved. */
+   `services` are imaging and procedure orders. `fills` lists the dates and days supplied that pharmacies reported. */
 const OKAFOR = "Office visit";
 const monthly = (...days) => days.map((d) => [d, 30]);
 
@@ -16,7 +16,7 @@ const LIST = [
     ],
     tests: [["HbA1c", "8.4%", "2026-06-14", true], ["Fasting glucose", "172 mg/dL", "2026-06-14", true], ["eGFR", "88 mL/min/1.73m²", "2026-06-14", false], ["Creatinine", "0.8 mg/dL", "2026-06-14", false]],
     notes: [
-      ["2026-12-07", OKAFOR, "Home fasting readings 160–190 mg/dL while taking metformin 1000 mg twice daily. Starting weekly tirzepatide at the 2.5 mg initiation dose for 4 weeks. HbA1c redrawn at the clinic last week; report has not reached this chart."],
+      ["2026-12-07", OKAFOR, "Home fasting readings 160–190 mg/dL while taking metformin 1000 mg twice daily. Starting weekly tirzepatide at the 2.5 mg initiation dose for 4 weeks. HbA1c redrawn at an outside lab last week; report has not reached this chart."],
       ["2026-06-14", OKAFOR, "HbA1c 8.4%. Reinforced nutrition plan. Metformin to be titrated to 1000 mg twice daily."],
       ["2026-02-18", OKAFOR, "Active acne on the face and jaw. Twelve weeks of benzoyl peroxide with little change. Starting tretinoin 0.05% cream at bedtime."],
     ],
@@ -67,7 +67,7 @@ const LIST = [
     ],
     tests: [["Hemoglobin", "13.1 g/dL", "2026-08-20", false]],
     notes: [
-      ["2026-12-02", "Telehealth visit", "Down from 6 to 3 migraine days a month on propranolol. Sumatriptan helps only half the time. Rizatriptan was tried at an earlier clinic. Starting Nurtec as needed."],
+      ["2026-12-02", "Telehealth visit", "Down from 6 to 3 migraine days a month on propranolol. Sumatriptan helps only half the time. Rizatriptan was tried at an outside clinic. Starting Nurtec as needed."],
       ["2026-09-03", "Telehealth visit", "Payer denied Aimovig and required a second oral preventive. Starting propranolol."],
       ["2026-08-20", OKAFOR, "Six migraine days a month. Three months of amitriptyline did not help. Requesting Aimovig."],
     ],
@@ -80,8 +80,9 @@ const LIST = [
       { name: "Methotrexate 2.5 mg", for: "M06.9", sig: "6 tablets (15 mg) once a week", qty: "24 tablets / 28 days", fills: monthly("2026-11-09", "2026-10-10", "2026-09-10", "2026-08-11") },
       { name: "Folic acid 1 mg", for: "M06.9", sig: "1 tablet once daily", qty: "30 tablets / 30 days", fills: monthly("2026-11-09") },
     ],
-    tests: [["C-reactive protein", "24 mg/L", "2026-11-17", true], ["TB blood test (IGRA)", "Negative", "2026-11-17", false], ["ALT", "22 U/L", "2026-11-17", false]],
-    notes: [["2026-11-20", OKAFOR, "Six swollen joints after four months of methotrexate 15 mg weekly. TB screening negative. Requesting Humira."], ["2026-07-28", OKAFOR, "New diagnosis of rheumatoid arthritis. Starting methotrexate with daily folic acid."]],
+    services: [{ pa: "pa-mri-wrist", for: "M06.9" }],
+    tests: [["X-ray, right wrist", "Soft tissue swelling, no erosions", "2026-12-01", true], ["C-reactive protein", "24 mg/L", "2026-11-17", true], ["TB blood test (IGRA)", "Negative", "2026-11-17", false], ["ALT", "22 U/L", "2026-11-17", false]],
+    notes: [["2026-12-04", OKAFOR, "Right wrist pain and swelling for eight weeks despite methotrexate and splinting. X-ray shows no erosions. Ordering MRI to look for early joint damage."], ["2026-11-20", OKAFOR, "Six swollen joints after four months of methotrexate 15 mg weekly. TB screening negative. Requesting Humira."], ["2026-07-28", OKAFOR, "New diagnosis of rheumatoid arthritis. Starting methotrexate with daily folic acid."]],
   },
   {
     id: "pt-briggs", name: "Walter Briggs", dob: "1954-01-30", sex: "Male", mrn: "MRN-001195", phone: "(555) 010-2246", plan: "Meridian Medicare Advantage", grp: "MER-MA-27", allergies: [], reason: "Atrial fibrillation",

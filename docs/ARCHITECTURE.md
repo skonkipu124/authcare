@@ -13,6 +13,7 @@ src/
   data/patients.js     Synthetic patients: chart, medications and notes
   data/requests.js     Synthetic prior authorizations, each tied to one patient and medication
   state/reducer.js     Workflow states, evidence checks and the audit log
+  lib/worklist.js      Next step, deadlines, follow-ups and renewals for each request
   lib/records.js       Record types, links between records, validation and search
   lib/storage.js       Saves and loads the demo in this browser
   lib/fhir.js          Turns records and requests into FHIR R4 JSON
@@ -36,7 +37,7 @@ The `FSM` table lists the allowed moves, and any other move is ignored. `bindBlo
 
 ## Records
 
-`records` is one flat map of every patient, medication, test, condition, allergy, visit and insurance plan. Each has an `id`, a `type` and a `pid` (the patient). `TYPES` in `lib/records.js` describes the fields of each type, and the form, validation and record page are all built from it, so a new field needs one entry there.
+`records` is one flat map of every patient, medication, order, test, condition, allergy, visit and insurance plan. Each has an `id`, a `type` and a `pid` (the patient). `TYPES` in `lib/records.js` describes the fields of each type, and the form, validation and record page are all built from it, so a new field needs one entry there.
 
 A requirement holds a rule (`link`), not a copy of the evidence. After every change, `syncRequests` checks the rules of each unsent request against the records. If a signed request loses its proof, it returns to `MISSING_DOCS` and needs a new signature. Requests that were sent are left alone.
 
@@ -44,7 +45,7 @@ If the shape of the state changes, raise `VERSION` in `lib/storage.js` so old sa
 
 ## Demo clock
 
-The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A fixed date keeps lab ages, refill dates and deadlines consistent. If you change a date in `src/data`, the unit tests check that the refill story still adds up.
+The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A fixed date keeps lab ages, refill dates and deadlines consistent. If you change a date in `src/data`, the unit tests check that the fill history still adds up.
 
 ## Layout
 

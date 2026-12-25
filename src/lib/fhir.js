@@ -50,7 +50,7 @@ export function patientBundle(records, pid) {
   return { resourceType: "Bundle", type: "collection", entry };
 }
 
-/* The request as the insurer would receive it. It reads the live records, so an edit shows here at once. */
+/* The request as the payer would receive it. It reads the live records, so an edit shows here at once. */
 export function buildFhir(c, coverage, req, cs, records) {
   const pid = `Patient/${c.id}`;
   const plan = coverage || { name: "No plan on file", grp: "" };

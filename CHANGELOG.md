@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 (2026-12-25)
+
+- Sections, fields, statuses, criteria and buttons use standard medical records terms
+- Smaller text and tighter spacing, so more of the chart fits on one screen
+- Text labels replace avatars and most icons
+- The patient list shows age, sex, date of birth, MRN and problems
+
 ## 1.4.0 (2026-12-25)
 
 - Every medication, test, condition, allergy, visit, insurance plan and patient opens as a record with its connections and changes

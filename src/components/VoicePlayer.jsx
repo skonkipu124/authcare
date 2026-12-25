@@ -27,8 +27,8 @@ export default function VoicePlayer({ item, transcript }) {
         </div>
         <span style={{ ...clock, fontSize: 11, color: t.text2 }}>{`0:${String(sec).padStart(2, "0")} / 0:${VM_LEN}`}</span>
       </div>
-      {transcript && <div style={{ marginTop: 12, fontSize: 13, lineHeight: "24px", color: t.text }}>
-        <div className="font-semibold" style={{ fontSize: 12, color: t.text2 }}>AI transcript. Select a phrase to jump to it.</div>
+      {transcript && <div style={{ marginTop: 12, fontSize: 12, lineHeight: "20px", color: t.text }}>
+        <div className="font-semibold" style={{ fontSize: 11, color: t.text2 }}>AI transcript. Select a phrase to jump to it.</div>
         {item.transcript.map(([words, at, key], i) => {
           const next = item.transcript[i + 1];
           const live = pos > 0 && pos >= at && (!next || pos < next[1]);

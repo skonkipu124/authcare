@@ -92,7 +92,7 @@ export default function Workspace({ onReset, wasReset }) {
     const next = { ...cur, [which]: mine, [other]: fold ? { open: false, pct: Math.min(cur[other].pct, 31) } : cur[other] };
     sideNow.current = next;
     setSide(next);
-    if (fold) toast("The other side panel closed to leave room for the patient.");
+    if (fold) toast("The other panel closed to leave room for the chart.");
   };
   const resizeSide = (which, pct) => applySide(which, { pct: clampPct(pct), open: true });
   const expand = (which) => applySide(which, { open: true });
@@ -156,7 +156,7 @@ export default function Workspace({ onReset, wasReset }) {
   /* Any record opens in the middle. A requested medication also brings up its prior authorization. */
   const openRecord = (id) => {
     const rec = s.records[id];
-    if (!rec || rec.removed) { toast("This item was removed"); return; }
+    if (!rec || rec.removed) { toast("This record was removed"); return; }
     if (rec.pid !== patientId) openPatient(rec.pid);
     const mine = rec.type === "med" && requestFor(s.cases, id);
     if (mine) { setRequestId(mine.id); if (!narrow) reveal("pa"); }
@@ -183,7 +183,7 @@ export default function Workspace({ onReset, wasReset }) {
     const a = Object.assign(document.createElement("a"), { href: url, download: `${pc.name.toLowerCase().replace(/\W+/g, "-")}-fhir.json` });
     a.click();
     later(() => URL.revokeObjectURL(url), 1000);
-    toast("Patient data exported as FHIR");
+    toast("Chart exported as FHIR");
   };
   const followEvidence = (e) => {
     if (e.type === "doc") { openDoc(e.id, e.page); return; }
@@ -202,7 +202,7 @@ export default function Workspace({ onReset, wasReset }) {
     reveal("pa");
     if (paRef.current) paRef.current.scrollTo({ top: 0 });
     const n = item.binds.length;
-    runAi("pa", ["Reading the fax...", "Checking the insurer's requirements...", `Updated ${n} ${n === 1 ? "requirement" : "requirements"}`], 1300, () => {
+    runAi("pa", ["Reading the fax...", "Checking payer criteria...", `Updated ${n} ${n === 1 ? "criterion" : "criteria"}`], 1300, () => {
       send({ type: "BIND", id });
       pulse(`c:${item.binds[0].crit}`, 350);
     }, target);
@@ -227,25 +227,25 @@ export default function Workspace({ onReset, wasReset }) {
   };
   const submitPa = () => {
     const id = requestId;
-    runAi("pa", [mode === "p1" ? "Sending through the clearinghouse..." : "Sending to the insurer...", "Request accepted"], 1200, () => {
-      send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "Submitted through the clearinghouse" : "Submitted directly to the insurer" });
-      later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Insurer received it" }), 1300);
+    runAi("pa", [mode === "p1" ? "Sending to clearinghouse..." : "Sending to payer...", "Request accepted"], 1200, () => {
+      send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "Submitted via clearinghouse" : "Submitted directly to payer" });
+      later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Received by payer" }), 1300);
     });
   };
   const openModal = (on) => {
-    if (on && !cs) { toast(pc ? `${pc.name} has no prior authorization to sign` : "Open a patient first"); return; }
+    if (on && !cs) { toast(pc ? `${pc.name} has no prior authorization to review` : "Select a patient first"); return; }
     setModal(on);
   };
   const act = {
     send,
-    refill: (med) => { send({ type: "REFILL", id: med.id }); toast(`${med.name} refilled`, undoTo(med)); },
+    refill: (med) => { send({ type: "REFILL", id: med.id }); toast(`${med.name}: refill recorded`, undoTo(med)); },
     setStatus: (rec, status) => { send({ type: "SAVE", record: { ...rec, status } }); toast(`${titleOf(rec)}: ${status.toLowerCase()}`, undoTo(rec)); },
     remove: (rec) => { send({ type: "REMOVE", id: rec.id }); back(); toast(`${titleOf(rec)} removed`, () => send({ type: "RESTORE", id: rec.id })); },
-    startPa: (med) => { send({ type: "START_PA", id: med.id }); setRequestId(`pa-${med.id}`); reveal("pa"); toast("Prior authorization started from the patient's record"); },
+    startPa: (med) => { send({ type: "START_PA", id: med.id }); setRequestId(`pa-${med.id}`); reveal("pa"); toast("Prior authorization started from chart data"); },
     split: (id) => { send({ type: "SPLIT", id }); setBench(null); pulse(`q:${id}-A`); },
     verify: (id) => { send({ type: "VERIFY", id }); },
     resolve: (id) => { send({ type: "RESOLVE", id }); },
-    attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); setModal(false); reveal("pa"); pulse("c:c4", 200); toast("Signed (demo). You can now submit the request."); },
+    attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); setModal(false); reveal("pa"); pulse("c:c4", 200); toast("Attestation signed (demo). Ready to submit."); },
   };
 
   const open = cs ? cs.criteria.filter((c) => !isDone(c)).length : 0;
@@ -272,7 +272,7 @@ export default function Workspace({ onReset, wasReset }) {
           </div>
           <nav aria-label="Sections" className="grid grid-cols-3 shrink-0" style={{ backgroundColor: t.panel, borderTop: `1px solid ${t.border}` }}>
             {[["queue", "Faxes", Printer, fresh], ["host", "Patients", Users, 0], ["pa", "Prior auth", ClipboardCheck, open]].map(([k, l, Icon, n]) => (
-              <button type="button" key={k} aria-current={view === k ? "page" : undefined} onClick={() => setView(k)} className="flex flex-col items-center font-semibold" style={{ padding: "8px 4px", fontSize: 12, gap: 3, color: view === k ? t.accent : t.text2, borderTop: `2px solid ${view === k ? t.accent : "transparent"}`, outlineOffset: -3 }}>
+              <button type="button" key={k} aria-current={view === k ? "page" : undefined} onClick={() => setView(k)} className="flex flex-col items-center font-semibold" style={{ padding: "8px 4px", fontSize: 11, gap: 3, color: view === k ? t.accent : t.text2, borderTop: `2px solid ${view === k ? t.accent : "transparent"}`, outlineOffset: -3 }}>
                 <Icon size={17} /><span>{l}{n ? ` (${n})` : ""}</span>
               </button>
             ))}
@@ -287,7 +287,7 @@ export default function Workspace({ onReset, wasReset }) {
           </div>
         )}
         <div aria-live="polite" className="absolute left-0 right-0 flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: narrow ? 74 : 20, zIndex: 60, padding: "0 16px" }}>
-          {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 13, lineHeight: "20px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow, pointerEvents: "auto" }}>{x.text}{x.undo && <button type="button" onClick={() => { x.undo(); setToasts((l) => l.filter((y) => y.id !== x.id)); }} className="font-bold underline" style={{ marginLeft: 12, minHeight: 24, color: t.panel }}>Undo</button>}</div>)}
+          {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 12, lineHeight: "18px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow, pointerEvents: "auto" }}>{x.text}{x.undo && <button type="button" onClick={() => { x.undo(); setToasts((l) => l.filter((y) => y.id !== x.id)); }} className="font-bold underline" style={{ marginLeft: 12, minHeight: 24, color: t.panel }}>Undo</button>}</div>)}
         </div>
         {modal && cs && <PrescriberModal />}
         {auditOpen && <AuditDrawer />}

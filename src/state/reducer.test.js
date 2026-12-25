@@ -106,7 +106,7 @@ describe("patients", () => {
       expect(days.length, p.name).toBeGreaterThan(2);
       expect(days).toEqual([...days].sort().reverse());
     });
-    expect(historyOf(PATIENTS["pt-alvarez"], s).some((r) => r.title === "Request for a new HbA1c test")).toBe(true);
+    expect(historyOf(PATIENTS["pt-alvarez"], s).some((r) => r.title === "HbA1c request")).toBe(true);
   });
 });
 
@@ -140,7 +140,7 @@ describe("prior authorizations belong to patients", () => {
 
 describe("records", () => {
   const save = (record) => ({ type: "SAVE", record });
-  const A1C = { id: "test-new", type: "test", pid: "pt-alvarez", name: "HbA1c", value: "7.9%", date: "2026-12-05", flag: "Out of range", source: "Entered by staff" };
+  const A1C = { id: "test-new", type: "test", pid: "pt-alvarez", name: "HbA1c", value: "7.9%", date: "2026-12-05", flag: "Abnormal", source: "Entered manually" };
   const s = initialState();
   const met = "med-briggs-metoprolol-succinate-50-mg";
 
@@ -193,7 +193,7 @@ describe("records", () => {
   it("protect the medication behind a request, and undo changes", () => {
     expect(run(s, { type: "REMOVE", id: "med-alvarez-mounjaro-2-5-mg-0-5-ml" })).toBe(s);
     const old = s.records[met];
-    expect(run(s, save({ ...old, status: "Stopped" }), { type: "UNDO", record: old }).records[met]).toBe(old);
+    expect(run(s, save({ ...old, status: "Discontinued" }), { type: "UNDO", record: old }).records[met]).toBe(old);
   });
   it("export every record of a patient", () => {
     const { entry } = patientBundle(s.records, "pt-chen");

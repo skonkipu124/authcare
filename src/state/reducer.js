@@ -5,12 +5,12 @@ import { MAIN, REQUESTS, docEv, newRequest } from "../data/requests.js";
 import { TYPES, problems, recordId, recordsOf, requestFor, seedRecords } from "../lib/records.js";
 
 const SIGNATURE_NEEDED = "NEEDS_CLINICAL_ATTESTATION";
-const SIGNATURE = { id: "c4", title: "Prescriber's reason and signature", rule: "Only the prescriber can decide this. It is never filled in automatically.", ev: [] };
-/* Who did each step, and how the activity log words it. */
+const SIGNATURE = { id: "c4", title: "Prescriber attestation", rule: "Completed by the prescriber only. Never auto-filled.", ev: [] };
+/* Who did each step, and how the audit log words it. */
 const STEP_LOG = {
-  DRAFT: ["System OCR", "Prior authorization started"], MISSING_DOCS: ["FHIR Adapter", "Insurer's requirements checked"], READY_TO_SUBMIT: ["Prescriber", "Reason signed"],
-  SUBMITTED: ["Tech", "Submitted to insurer"], PENDING_PAYER: ["FHIR Adapter", "Insurer received it"], APPROVED: ["FHIR Adapter", "Insurer's decision received"],
-  DENIED: ["FHIR Adapter", "Insurer's decision received"], APPEAL: ["Tech", "Appeal started"],
+  DRAFT: ["System OCR", "Prior authorization started"], MISSING_DOCS: ["FHIR Adapter", "Payer criteria checked"], READY_TO_SUBMIT: ["Prescriber", "Attestation signed"],
+  SUBMITTED: ["Tech", "Submitted to payer"], PENDING_PAYER: ["FHIR Adapter", "Received by payer"], APPROVED: ["FHIR Adapter", "Payer determination received"],
+  DENIED: ["FHIR Adapter", "Payer determination received"], APPEAL: ["Tech", "Appeal started"],
 };
 
 /* The newest record that fits a requirement, and why it falls short if it does. */
@@ -21,7 +21,7 @@ function prove(records, req, link, now) {
     if (link.latest !== undefined) return r.name.toLowerCase().includes(link.latest);
     return (link.type === "condition" ? r.code : link.type === "visit" ? r.date : r.name).toLowerCase() === key;
   };
-  const rec = recordsOf(records, req.patient, link.type).find((r) => fits(r) && !["Resolved", "Ended"].includes(r.status));
+  const rec = recordsOf(records, req.patient, link.type).find((r) => fits(r) && !["Resolved", "Inactive"].includes(r.status));
   if (!rec) return { rec: null, ok: false };
   const age = rec.date ? daysOld(rec.date, now) : 0;
   if (link.maxAge && age > link.maxAge) return { rec, ok: false, old: age };
@@ -34,7 +34,7 @@ function prove(records, req, link, now) {
 function check(records, req, c, now) {
   const { rec, ok, old, off } = prove(records, req, c.link, now);
   const label = rec && (c.link.label || (rec.type === "test" ? `${rec.name} ${rec.value}, ${niceDay(rec.date)}` : rec.type === "visit" ? `${rec.name}, ${niceDay(rec.date)}` : rec.name));
-  const why = ok ? null : old ? `The newest result is ${old} days old. The insurer accepts ${c.link.maxAge} days or fewer.` : off ? `The newest result is ${rec.value}, which does not meet the rule: ${c.rule}.` : c.gap || "The record that proved this is no longer active. Add or restore it.";
+  const why = ok ? null : old ? `Most recent result is ${old} days old. Payer limit: ${c.link.maxAge} days.` : off ? `Most recent result is ${rec.value}. Payer criterion: ${c.rule}.` : c.gap || "The supporting record is no longer active. Add or restore it.";
   return { ...c, status: ok ? "AUTO_FILLED" : "MISSING_DOC", why, old: old || null, rec: rec ? rec.id : null, ev: rec ? [{ type: "rec", id: rec.id, label }] : [] };
 }
 
@@ -105,11 +105,11 @@ function syncRequests(s, pid, at) {
     let n = patchCase(acc, cs.id, { criteria });
     criteria.forEach((c, i) => {
       const was = cs.criteria[i].status;
-      if (c.status !== was) n = log(n, at, "FHIR Adapter", `${c.status === "AUTO_FILLED" ? "Requirement met" : "Requirement needs attention"}: ${c.title}`, cs.id, was, c.status);
+      if (c.status !== was) n = log(n, at, "FHIR Adapter", `${c.status === "AUTO_FILLED" ? "Criterion met" : "Criterion no longer met"}: ${c.title}`, cs.id, was, c.status);
     });
     if (cs.fsm === "READY_TO_SUBMIT" && !criteria.slice(0, 3).every(isDone)) {
       n = patchCase(n, cs.id, { attestation: null, criteria: criteria.map((c) => (c.id === "c4" ? { ...c, status: SIGNATURE_NEEDED } : c)) });
-      n = transition(n, cs.id, "MISSING_DOCS", "FHIR Adapter", "Proof changed, so the request needs a new signature", at);
+      n = transition(n, cs.id, "MISSING_DOCS", "FHIR Adapter", "Supporting record changed, new attestation needed", at);
     }
     return n;
   }, s);
@@ -123,18 +123,18 @@ function putRecord(s, rec, role, action, at, to = "SAVED") {
 
 /* Why an item cannot be bound to its request, or null when it can. */
 export function bindBlocker(s, item, now) {
-  if (!item.binds) return "This item is not needed for the prior authorization";
+  if (!item.binds) return "Not needed for the prior authorization";
   const cs = s.cases[item.request || MAIN];
   if (!packetOpen(cs)) return "This request was already submitted";
-  if (item.status === "ATTACHED_TO_PA") return "Already added";
-  if (item.hitl && !item.verified) return "Check this fax and mark it verified first";
+  if (item.status === "ATTACHED_TO_PA") return "Already attached";
+  if (item.hitl && !item.verified) return "Low OCR confidence. Mark this fax verified first";
   const p = s.records[cs.patient];
   if (fieldOf(item, "patientName").trim().toLowerCase() !== p.name.trim().toLowerCase()) return "Patient name does not match this patient";
   const dob = item.fields.find((f) => f.k === "dob");
   if (dob && dob.v.trim() !== p.dob) return "Date of birth does not match this patient";
   if (item.binds.some((b) => b.crit === "c3")) {
     const age = daysOld(fieldOf(item, "collected"), now);
-    if (age === null) return "Collected date must be YYYY-MM-DD";
+    if (age === null) return "Collection date must be YYYY-MM-DD";
     if (item.request) return null;
     if (age < 0 || age > LAB_LIMIT) return `Lab must be dated within the last ${LAB_LIMIT} days`;
     if (!/^\d+(\.\d+)?\s*%?$/.test(fieldOf(item, "value").trim())) return "HbA1c value must be a number";
@@ -147,22 +147,22 @@ function recordFromFax(item, pid) {
   const day = fieldOf(item, "collected");
   if (item.request) {
     const name = fieldOf(item, "drugName");
-    return { id: recordId("med", pid, name), type: "med", pid, name, fullName: "", sig: fieldOf(item, "sig"), qty: "Past use", reason: "", written: day, status: "Stopped", fills: [], ndc: "", rxnorm: "", fax: item.id };
+    return { id: recordId("med", pid, name), type: "med", pid, name, fullName: "", sig: fieldOf(item, "sig"), qty: "Historical", reason: "", written: day, status: "Discontinued", fills: [], ndc: "", rxnorm: "", fax: item.id };
   }
   const value = `${fieldOf(item, "value").replace("%", "").trim()}%`;
-  return { id: recordId("test", pid, `HbA1c ${day}`), type: "test", pid, name: "HbA1c", value, date: day, flag: parseFloat(value) > 5.6 ? "Out of range" : "In range", source: "Clinic fax", fax: item.id };
+  return { id: recordId("test", pid, `HbA1c ${day}`), type: "test", pid, name: "HbA1c", value, date: day, flag: parseFloat(value) > 5.6 ? "Abnormal" : "Normal", source: "Clinic fax", fax: item.id };
 }
 
 /* The patient and the plan are the base of the record, and a requested medication belongs to its request. */
 export function removalBlocker(s, rec) {
-  if (rec.type === "patient" || rec.type === "coverage") return "This can be edited but not removed";
-  return rec.type === "med" && requestFor(s.cases, rec.id) ? "This medication has a prior authorization. Stop it instead of removing it" : null;
+  if (rec.type === "patient" || rec.type === "coverage") return "This record can be edited but not removed";
+  return rec.type === "med" && requestFor(s.cases, rec.id) ? "This medication has a prior authorization. Discontinue it instead" : null;
 }
 export function refillBlocker(s, med, now) {
   const cs = requestFor(s.cases, med.id);
-  if (med.removed || med.status !== "Active") return "This medication is stopped";
-  if (cs && cs.fsm !== "APPROVED" && !med.fills.length) return "The insurer has to approve it before the first fill";
-  return med.fills.length && med.fills[0][0] === isoDay(now) ? "Already refilled today" : null;
+  if (med.removed || med.status !== "Active") return "This medication is discontinued";
+  if (cs && cs.fsm !== "APPROVED" && !med.fills.length) return "Prior authorization must be approved before the first fill";
+  return med.fills.length && med.fills[0][0] === isoDay(now) ? "Refill already recorded today" : null;
 }
 
 export function reducer(s, a) {
@@ -179,10 +179,10 @@ export function reducer(s, a) {
       if (item.verified || item.fields.some((f) => f.v.includes("?") || !f.v.trim())) return s;
       const edits = item.fields.filter((f) => f.edited).length;
       const who = fieldOf(item, "patientName") || item.who;
-      return log(patchItem(s, a.id, { verified: true, who, status: item.status === "NEW" ? "IN_PROGRESS" : item.status }), at, "Tech", edits ? `Fax checked, ${edits} field${edits > 1 ? "s" : ""} corrected` : "Fax checked", a.id, "UNVERIFIED", "VERIFIED");
+      return log(patchItem(s, a.id, { verified: true, who, status: item.status === "NEW" ? "IN_PROGRESS" : item.status }), at, "Tech", edits ? `Fax verified, ${edits} field${edits > 1 ? "s" : ""} corrected` : "Fax verified", a.id, "UNVERIFIED", "VERIFIED");
     }
     case "RESOLVE":
-      return item.status === "RESOLVED" ? s : log(patchItem(s, a.id, { status: "RESOLVED" }), at, "Tech", "Marked done", a.id, item.status, "RESOLVED");
+      return item.status === "RESOLVED" ? s : log(patchItem(s, a.id, { status: "RESOLVED" }), at, "Tech", "Marked complete", a.id, item.status, "RESOLVED");
     case "SPLIT": {
       if (!item || !item.splittable) return s;
       const child = (n, title, cat, fields) => ({
@@ -204,11 +204,11 @@ export function reducer(s, a) {
       if (s.queue.some((q) => q.id === "OUT-201")) return s;
       const out = {
         id: "OUT-201", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at, who: "Maya Alvarez",
-        title: "Request for a new HbA1c test", corr: CORR_MAYA, disposition: "QUEUED", mine: true, canReply: true,
+        title: "HbA1c request", corr: CORR_MAYA, disposition: "QUEUED", mine: true, canReply: true,
         pages: [{ title: "Targeted Lab Request", from: "AuthCare Intake", rows: [["To", "Dr. Okafor"], ["Fax", PRESCRIBER.fax], ["Patient", "Maya Alvarez"], ["Need", "HbA1c within 90 days", true], ["LOINC", "4548-4"], ["Ref", CORR_MAYA]], body: 3 }],
         fields: [F("patientName", "Maya Alvarez"), F("requested", "HbA1c within 90 days"), F("loinc", "4548-4"), F("correlationId", CORR_MAYA)],
       };
-      return log({ ...s, queue: [out, ...s.queue] }, at, "Tech", "Lab test requested", "OUT-201", "—", "QUEUED");
+      return log({ ...s, queue: [out, ...s.queue] }, at, "Tech", "HbA1c requested from clinic", "OUT-201", "—", "QUEUED");
     }
     case "DISPOSITION":
       return log(patchItem(s, a.id, { disposition: a.to }), at, "FHIR Adapter", "Fax status updated", a.id, item.disposition, a.to);
@@ -225,10 +225,10 @@ export function reducer(s, a) {
       const docs = { ...cs.docs };
       item.binds.forEach((b) => { docs[b.crit] = [...(docs[b.crit] || []), docEv(b.label || "Clinic fax", item.id, b.page)]; });
       let n = patchCase(patchItem(s, a.id, { status: "ATTACHED_TO_PA" }), cid, { docs });
-      n = log(n, at, "Tech", `Added to ${item.binds.length === 1 ? "1 requirement" : `${item.binds.length} requirements`}`, a.id, item.status, "ATTACHED_TO_PA");
+      n = log(n, at, "Tech", `Attached to ${item.binds.length === 1 ? "1 criterion" : `${item.binds.length} criteria`}`, a.id, item.status, "ATTACHED_TO_PA");
       if (!item.binds.some((b) => b.crit === "c3")) return syncRequests(n, cs.patient, at);
       const rec = recordFromFax(item, cs.patient);
-      return putRecord(n, rec, "Tech", `${TYPES[rec.type].one} filed from a fax`, at);
+      return putRecord(n, rec, "Tech", `${TYPES[rec.type].one} filed to chart from fax`, at);
     }
     case "SAVE": {
       const rec = a.record;
@@ -267,7 +267,7 @@ export function reducer(s, a) {
         criteria: [...needs.map((n, i) => check(s.records, req, { ...n, id: `c${i + 1}` }, at)), { ...SIGNATURE, status: SIGNATURE_NEEDED }],
       };
       const n = log({ ...s, cases: { ...s.cases, [id]: cs } }, at, "Tech", "Prior authorization started", id, "—", "DRAFT");
-      return transition(n, id, "MISSING_DOCS", "FHIR Adapter", `${cs.criteria.filter(isDone).length} of 4 requirements met from the record`, at);
+      return transition(n, id, "MISSING_DOCS", "FHIR Adapter", `${cs.criteria.filter(isDone).length} of 4 criteria met from the chart`, at);
     }
     case "SEND_FAX":
       return log({ ...s, queue: [{
@@ -283,11 +283,11 @@ export function reducer(s, a) {
         criteria: cs.criteria.map((c) => (c.id === "c4" ? { ...c, status: "ATTESTED" } : c)),
       });
       n = log(n, at, "Prescriber", `Signed: ${a.rationale}`, a.caseId, "NEEDS_CLINICAL_ATTESTATION", "ATTESTED");
-      return transition(n, a.caseId, "READY_TO_SUBMIT", "FHIR Adapter", "All 4 requirements met", at);
+      return transition(n, a.caseId, "READY_TO_SUBMIT", "FHIR Adapter", "All 4 criteria met", at);
     }
     case "MOVE": {
       const n = transition(s, a.caseId, a.to, a.role, a.action, at);
-      return n !== s && a.to === "DENIED" ? patchCase(n, a.caseId, { denied: s.cases[a.caseId].denial || "The insurer wants more detail" }) : n;
+      return n !== s && a.to === "DENIED" ? patchCase(n, a.caseId, { denied: s.cases[a.caseId].denial || "Insufficient documentation" }) : n;
     }
     default:
       return s;

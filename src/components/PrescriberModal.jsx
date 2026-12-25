@@ -24,47 +24,47 @@ export default function PrescriberModal() {
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Prescriber review and signature" className="ac-rise ac-scroll w-full" style={{ borderRadius: 10, maxWidth: 560, maxHeight: "100%", backgroundColor: t.panel, color: t.text, border: `1px solid ${t.border}`, boxShadow: t.shadow, outline: "none" }}>
         <header className="flex items-start gap-3" style={{ padding: "16px 20px 16px", borderBottom: `1px solid ${t.border}` }}>
           <Stethoscope size={20} color={t.accent} className="shrink-0" style={{ marginTop: 4 }} aria-hidden="true" />
-          <div className="flex-1 min-w-0"><h2 className="font-bold" style={{ fontSize: 18, lineHeight: "24px" }}>Review and sign</h2><p style={{ margin: "4px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>For {PRESCRIBER.name}. {pc.name}, {req.order.brief}. {req.order.sig}.</p></div>
+          <div className="flex-1 min-w-0"><h2 className="font-bold" style={{ fontSize: 15, lineHeight: "20px" }}>Review and sign</h2><p style={{ margin: "4px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>For {PRESCRIBER.name}. {pc.name}, {req.order.brief}. {req.order.sig}.</p></div>
           <IconBtn icon={X} label="Close" onClick={() => setModal(false)} />
         </header>
         <div className="flex flex-col gap-4" style={{ padding: 20 }}>
           <div style={{ borderBottom: `1px solid ${t.border}` }}>
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 w-full text-left font-medium" style={{ padding: "0 0 12px", fontSize: 13, lineHeight: "20px", color: t.text }}>
-              <CheckCircle2 size={16} color={t.ok} className="shrink-0" /><span className="flex-1">{facts.length} of 3 facts already checked</span><ChevronDown size={16} className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: `transform 240ms ${EASE}` }} />
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 w-full text-left font-medium" style={{ padding: "0 0 12px", fontSize: 12, lineHeight: "18px", color: t.text }}>
+              <CheckCircle2 size={16} color={t.ok} className="shrink-0" /><span className="flex-1">{facts.length} of 3 criteria verified</span><ChevronDown size={16} className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: `transform 240ms ${EASE}` }} />
             </button>
             {open && <ul className="ac-fade" style={{ margin: 0, padding: 0, listStyle: "none" }}>{facts.map((f) => (
-              <li key={f.id} style={{ padding: "9px 0", borderTop: `1px solid ${t.border}`, fontSize: 13, lineHeight: "20px" }}><b>{f.title}</b><div>{fact(f)}</div><div style={{ color: t.text2, fontSize: 12 }}>Source: {f.ev.map((e) => e.label).join("; ")}</div></li>
+              <li key={f.id} style={{ padding: "9px 0", borderTop: `1px solid ${t.border}`, fontSize: 12, lineHeight: "18px" }}><b>{f.title}</b><div>{fact(f)}</div><div style={{ color: t.text2, fontSize: 11 }}>Source: {f.ev.map((e) => e.label).join("; ")}</div></li>
             ))}</ul>}
           </div>
           {signed ? (
             <div style={{ paddingLeft: 13, ...bar(t, "ok") }}>
-              <div className="flex items-center gap-2 font-semibold" style={{ fontSize: 14, color: t.ok }}><ShieldCheck size={17} />Signed {niceDay(isoDay(signed.at))}</div>
-              <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: "20px", color: t.text }}>{signed.rationale}{signed.note ? `. Note: ${signed.note}` : ""}</p>
+              <div className="flex items-center gap-2 font-semibold" style={{ fontSize: 13, color: t.ok }}><ShieldCheck size={17} />Signed {niceDay(isoDay(signed.at))}</div>
+              <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: "18px", color: t.text }}>{signed.rationale}{signed.note ? `. Note: ${signed.note}` : ""}</p>
             </div>
           ) : waiting ? (
             <div style={{ paddingLeft: 13, ...bar(t, "gap") }}>
-              <div className="font-semibold" style={{ fontSize: 14, color: t.gap }}>Not ready for the prescriber yet</div>
-              <p style={{ margin: "8px 0 12px", fontSize: 13, lineHeight: "20px", color: t.text }}>{req.waiting || "Some proof is still missing. AuthCare waits for it, so the prescriber is asked only once."}</p>
-              <Btn kind="primary" icon={ClipboardCheck} onClick={() => goCriterion(cs.criteria.find((c) => !isDone(c)).id)}>Go to what is missing</Btn>
+              <div className="font-semibold" style={{ fontSize: 13, color: t.gap }}>Not ready for prescriber review</div>
+              <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: "18px", color: t.text }}>{req.waiting || "Supporting documentation is still outstanding."}</p>
+              <Btn kind="primary" icon={ClipboardCheck} onClick={() => goCriterion(cs.criteria.find((c) => !isDone(c)).id)}>Go to open criterion</Btn>
             </div>
           ) : (
             <div className="rounded-lg" style={{ padding: 16, border: `1px solid ${t.accent}`, backgroundColor: t.sub }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: t.accent }}>Your decision</div>
-              <div role="radiogroup" aria-label="Reason">
-                <p className="font-semibold" style={{ margin: "4px 0 12px", fontSize: 15, lineHeight: "24px" }}>{req.question}</p>
+              <div style={{ fontSize: 11, fontWeight: 700, color: t.accent }}>Clinical rationale</div>
+              <div role="radiogroup" aria-label="Clinical rationale">
+                <p className="font-semibold" style={{ margin: "4px 0 12px", fontSize: 13, lineHeight: "20px" }}>{req.question}</p>
                 {req.reasons.map((r) => (
-                  <label key={r} className="flex items-center gap-3 cursor-pointer" style={{ padding: "12px 0", fontSize: 13, lineHeight: "20px", fontWeight: why === r ? 600 : 400, borderTop: `1px solid ${t.border}` }}>
+                  <label key={r} className="flex items-center gap-3 cursor-pointer" style={{ padding: "12px 0", fontSize: 12, lineHeight: "18px", fontWeight: why === r ? 600 : 400, borderTop: `1px solid ${t.border}` }}>
                     <input type="radio" name="rationale" checked={why === r} onChange={() => setWhy(r)} style={{ accentColor: t.accent, width: 16, height: 16 }} />{r}
                   </label>
                 ))}
               </div>
-              <label className="block" style={{ marginTop: 4, fontSize: 12, color: t.text2 }}>Note (optional)
-                <textarea id="attest-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="block w-full rounded-md" style={{ marginTop: 4, padding: 12, fontSize: 13, resize: "vertical", color: t.text, backgroundColor: t.panel, border: `1px solid ${t.field}` }} />
+              <label className="block" style={{ marginTop: 4, fontSize: 11, color: t.text2 }}>Note (optional)
+                <textarea id="attest-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="block w-full rounded-md" style={{ marginTop: 4, padding: 12, fontSize: 12, resize: "vertical", color: t.text, backgroundColor: t.panel, border: `1px solid ${t.field}` }} />
               </label>
             </div>
           )}
-          <p className="flex gap-2" style={{ margin: 0, fontSize: 12, lineHeight: "16px", color: t.text2 }}><Info size={14} className="shrink-0" style={{ marginTop: 4 }} />This is the prescriber&apos;s decision. AuthCare only fills in facts it can check.</p>
-          {!signed && !waiting && <Btn full kind="primary" icon={PenLine} disabled={!why} onClick={() => act.attest(requestId, why, note.trim())} style={{ padding: "12px 16px", fontSize: 14 }}>Sign and confirm (demo)</Btn>}
+          <p className="flex gap-2" style={{ margin: 0, fontSize: 11, lineHeight: "16px", color: t.text2 }}><Info size={14} className="shrink-0" style={{ marginTop: 4 }} />Attestation is the prescriber&apos;s decision. AuthCare only fills in verified chart data.</p>
+          {!signed && !waiting && <Btn full kind="primary" icon={PenLine} disabled={!why} onClick={() => act.attest(requestId, why, note.trim())} style={{ padding: "12px 16px", fontSize: 13 }}>Sign and confirm (demo)</Btn>}
         </div>
       </div>
     </div>

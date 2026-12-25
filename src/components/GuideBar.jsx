@@ -11,10 +11,10 @@ export default function GuideBar({ width }) {
   const label = step.other ? "Exploring" : step.end ? "Story complete" : `Step ${step.n} of ${GUIDE_STEPS}`;
   const small = width < 560;
   return (
-    <section aria-label="Guide" className="shrink-0 flex items-center" style={{ minHeight: 48, padding: small ? "8px 10px 8px 16px" : "4px 12px 4px 18px", gap: small ? 8 : 12, backgroundColor: t.guide, borderBottom: `1px solid ${t.border}`, zIndex: 20 }}>
+    <section aria-label="Guide" className="shrink-0 flex items-center" style={{ minHeight: 40, padding: small ? "8px 10px 8px 16px" : "4px 12px 4px 18px", gap: small ? 8 : 12, backgroundColor: t.guide, borderBottom: `1px solid ${t.border}`, zIndex: 20 }}>
       {!small && <Compass size={16} color={t.accent} className="shrink-0" aria-hidden="true" />}
-      <p className={`flex-1 min-w-0 ${small ? "" : "flex items-baseline gap-3"}`} aria-live="polite" style={{ margin: 0, fontSize: 13, lineHeight: "18px", color: t.text }}>
-        <span className={`font-bold whitespace-nowrap ${small ? "block" : ""}`} style={{ fontSize: 13, color: t.accent }}>{label}</span>
+      <p className={`flex-1 min-w-0 ${small ? "" : "flex items-baseline gap-3"}`} aria-live="polite" style={{ margin: 0, fontSize: 12, lineHeight: "16px", color: t.text }}>
+        <span className={`font-bold whitespace-nowrap ${small ? "block" : ""}`} style={{ fontSize: 12, color: t.accent }}>{label}</span>
         <span>{step.text}</span>
       </p>
       {(step.other || step.open) && <Btn small onClick={() => openPatient(s.cases[MAIN].patient, MAIN)}>Open Maya</Btn>}

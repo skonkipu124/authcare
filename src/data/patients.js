@@ -8,7 +8,7 @@ const LIST = [
   {
     id: "pt-alvarez", name: "Maya Alvarez", dob: "1978-04-12", sex: "Female", mrn: "MRN-004821", phone: "(555) 010-2240", allergies: [], reason: "Type 2 diabetes",
     plan: "Meridian Health PPO", bin: "000000", pcn: "DEMO", grp: "MER-2027",
-    conditions: [["E11.65", "Type 2 diabetes with high blood sugar"], ["Z79.84", "Long-term use of diabetes tablets"], ["L70.0", "Acne"]],
+    conditions: [["E11.65", "Type 2 diabetes with hyperglycemia"], ["Z79.84", "Long-term use of oral hypoglycemics"], ["L70.0", "Acne vulgaris"]],
     meds: [
       { pa: "pa-mounjaro", for: "E11.65" },
       { name: "Metformin 1000 mg", for: "E11.65", sig: "1 tablet twice daily with food", qty: "60 tablets / 30 days", fills: monthly("2026-11-13", "2026-10-14", "2026-09-14", "2026-08-15") },
@@ -22,9 +22,9 @@ const LIST = [
     ],
   },
   {
-    id: "pt-chen", name: "Marcus Chen", dob: "1969-09-23", sex: "Male", mrn: "MRN-009134", phone: "(555) 010-2241", allergies: [], reason: "Type 2 diabetes, heart disease",
+    id: "pt-chen", name: "Marcus Chen", dob: "1969-09-23", sex: "Male", mrn: "MRN-009134", phone: "(555) 010-2241", allergies: [], reason: "Type 2 diabetes, coronary artery disease",
     plan: "Meridian Health PPO", bin: "000000", pcn: "DEMO", grp: "MER-2027",
-    conditions: [["E11.65", "Type 2 diabetes with high blood sugar"], ["Z79.84", "Long-term use of diabetes tablets"], ["I25.10", "Coronary artery disease"]],
+    conditions: [["E11.65", "Type 2 diabetes with hyperglycemia"], ["Z79.84", "Long-term use of oral hypoglycemics"], ["I25.10", "Coronary artery disease"]],
     meds: [
       { pa: "pa-repatha", for: "I25.10" },
       { pa: "pa-ozempic", for: "E11.65", fills: [["2026-12-04", 28]] },
@@ -35,8 +35,8 @@ const LIST = [
     notes: [["2026-11-30", OKAFOR, "HbA1c 8.9% on maximum tolerated metformin. Weekly GLP-1 ordered. LDL 118 on atorvastatin 80 mg, so adding Repatha. Follow-up in 12 weeks."]],
   },
   {
-    id: "pt-thompson", name: "Grace Thompson", dob: "1959-03-22", sex: "Female", mrn: "MRN-002317", phone: "(555) 010-2242", plan: "Meridian Medicare Advantage", grp: "MER-MA-27", allergies: [["Penicillin", "Rash", "Moderate"]], reason: "Type 2 diabetes, high blood pressure",
-    conditions: [["E11.9", "Type 2 diabetes without complications"], ["I10", "High blood pressure"]],
+    id: "pt-thompson", name: "Grace Thompson", dob: "1959-03-22", sex: "Female", mrn: "MRN-002317", phone: "(555) 010-2242", plan: "Meridian Medicare Advantage", grp: "MER-MA-27", allergies: [["Penicillin", "Rash", "Moderate"]], reason: "Type 2 diabetes, hypertension",
+    conditions: [["E11.9", "Type 2 diabetes without complications"], ["I10", "Hypertension"]],
     meds: [
       { pa: "pa-jardiance", for: "E11.9" },
       { name: "Metformin 1000 mg", for: "E11.9", sig: "1 tablet twice daily with food", qty: "60 tablets / 30 days", fills: monthly("2026-11-24", "2026-10-25", "2026-09-25") },
@@ -57,7 +57,7 @@ const LIST = [
     notes: [["2026-11-30", OKAFOR, "Using albuterol four times a week despite a daily steroid inhaler. Peak flow 380 L/min. Stepping up to Symbicort."], ["2026-09-02", OKAFOR, "Using albuterol twice a week. Inhaler technique reviewed. Starting a daily steroid inhaler."]],
   },
   {
-    id: "pt-nair", name: "Priya Nair", dob: "1990-05-17", sex: "Female", mrn: "MRN-007752", phone: "(555) 010-2244", plan: "Meridian Health PPO", grp: "MER-2027", allergies: [["Sulfa antibiotics", "Hives", "Moderate"]], reason: "Migraine",
+    id: "pt-nair", name: "Priya Nair", dob: "1990-05-17", sex: "Female", mrn: "MRN-007752", phone: "(555) 010-2244", plan: "Meridian Health PPO", grp: "MER-2027", allergies: [["Sulfonamide antibiotics", "Hives", "Moderate"]], reason: "Migraine",
     conditions: [["G43.009", "Migraine without aura"]],
     meds: [
       { pa: "pa-nurtec", for: "G43.009" },
@@ -67,8 +67,8 @@ const LIST = [
     ],
     tests: [["Hemoglobin", "13.1 g/dL", "2026-08-20", false]],
     notes: [
-      ["2026-12-02", "Video visit", "Down from 6 to 3 migraine days a month on propranolol. Sumatriptan helps only half the time. Rizatriptan was tried at an earlier clinic. Starting Nurtec as needed."],
-      ["2026-09-03", "Video visit", "The insurer denied Aimovig and asked for a second preventive tablet. Starting propranolol."],
+      ["2026-12-02", "Telehealth visit", "Down from 6 to 3 migraine days a month on propranolol. Sumatriptan helps only half the time. Rizatriptan was tried at an earlier clinic. Starting Nurtec as needed."],
+      ["2026-09-03", "Telehealth visit", "Payer denied Aimovig and required a second oral preventive. Starting propranolol."],
       ["2026-08-20", OKAFOR, "Six migraine days a month. Three months of amitriptyline did not help. Requesting Aimovig."],
     ],
   },
@@ -80,28 +80,27 @@ const LIST = [
       { name: "Methotrexate 2.5 mg", for: "M06.9", sig: "6 tablets (15 mg) once a week", qty: "24 tablets / 28 days", fills: monthly("2026-11-09", "2026-10-10", "2026-09-10", "2026-08-11") },
       { name: "Folic acid 1 mg", for: "M06.9", sig: "1 tablet once daily", qty: "30 tablets / 30 days", fills: monthly("2026-11-09") },
     ],
-    tests: [["C-reactive protein", "24 mg/L", "2026-11-17", true], ["Tuberculosis blood test", "Negative", "2026-11-17", false], ["ALT", "22 U/L", "2026-11-17", false]],
-    notes: [["2026-11-20", OKAFOR, "Six swollen joints after four months of methotrexate 15 mg weekly. Tuberculosis test negative. Requesting Humira."], ["2026-07-28", OKAFOR, "New diagnosis of rheumatoid arthritis. Starting methotrexate with daily folic acid."]],
+    tests: [["C-reactive protein", "24 mg/L", "2026-11-17", true], ["TB blood test (IGRA)", "Negative", "2026-11-17", false], ["ALT", "22 U/L", "2026-11-17", false]],
+    notes: [["2026-11-20", OKAFOR, "Six swollen joints after four months of methotrexate 15 mg weekly. TB screening negative. Requesting Humira."], ["2026-07-28", OKAFOR, "New diagnosis of rheumatoid arthritis. Starting methotrexate with daily folic acid."]],
   },
   {
     id: "pt-briggs", name: "Walter Briggs", dob: "1954-01-30", sex: "Male", mrn: "MRN-001195", phone: "(555) 010-2246", plan: "Meridian Medicare Advantage", grp: "MER-MA-27", allergies: [], reason: "Atrial fibrillation",
-    conditions: [["I48.91", "Atrial fibrillation"], ["I10", "High blood pressure"], ["E78.5", "High cholesterol"]],
+    conditions: [["I48.91", "Atrial fibrillation"], ["I10", "Hypertension"], ["E78.5", "Hyperlipidemia"]],
     meds: [
       { pa: "pa-eliquis", for: "I48.91", fills: monthly("2026-11-27") },
       { name: "Metoprolol succinate 50 mg", for: "I48.91", sig: "1 tablet once daily", qty: "30 tablets / 30 days", fills: monthly("2026-11-27") },
       { name: "Atorvastatin 20 mg", for: "E78.5", sig: "1 tablet once daily", qty: "30 tablets / 30 days", fills: monthly("2026-11-27") },
     ],
     tests: [["Creatinine", "1.0 mg/dL", "2026-11-03", false], ["LDL cholesterol", "82 mg/dL", "2026-11-03", false]],
-    notes: [["2026-11-05", OKAFOR, "Heart rate controlled. No bleeding on Eliquis. Kidney function stable."], ["2026-01-12", OKAFOR, "New atrial fibrillation. Stroke risk score of 2. Creatinine 1.0 mg/dL. Starting Eliquis 5 mg twice daily."]],
+    notes: [["2026-11-05", OKAFOR, "Heart rate controlled. No bleeding on Eliquis. Renal function stable."], ["2026-01-12", OKAFOR, "New atrial fibrillation. CHA₂DS₂-VASc score 2. Creatinine 1.0 mg/dL. Starting Eliquis 5 mg twice daily."]],
   },
   {
-    id: "pt-lee", name: "Hannah Lee", dob: "1997-02-11", sex: "Female", mrn: "MRN-008408", phone: "(555) 010-2247", plan: "Meridian Health PPO", grp: "MER-2027", allergies: [], reason: "Underactive thyroid",
-    conditions: [["E03.9", "Underactive thyroid"]],
+    id: "pt-lee", name: "Hannah Lee", dob: "1997-02-11", sex: "Female", mrn: "MRN-008408", phone: "(555) 010-2247", plan: "Meridian Health PPO", grp: "MER-2027", allergies: [], reason: "Hypothyroidism",
+    conditions: [["E03.9", "Hypothyroidism"]],
     meds: [{ name: "Levothyroxine 75 mcg", for: "E03.9", sig: "1 tablet each morning, 30 minutes before food", qty: "30 tablets / 30 days", fills: monthly("2026-11-12") }],
     tests: [["TSH", "2.4 mIU/L", "2026-10-28", false]],
-    notes: [["2026-10-30", OKAFOR, "TSH 2.4, in range. Continue levothyroxine 75 mcg. Repeat in 12 months."]],
+    notes: [["2026-10-30", OKAFOR, "TSH 2.4, within normal limits. Continue levothyroxine 75 mcg. Repeat in 12 months."]],
   },
 ];
 
 export const PATIENTS = Object.fromEntries(LIST.map((p) => [p.id, p]));
-export const initials = (name) => name.split(" ").map((w) => w[0]).join("");

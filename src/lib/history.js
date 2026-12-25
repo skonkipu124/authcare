@@ -3,8 +3,8 @@ import { STEP_NEWS } from "./labels.js";
 import { orderOf, recordsOf, requestsOf, titleOf } from "./records.js";
 
 /* One patient's history, newest first, built from every record, fax and prior authorization. Each row knows what to open. */
-export const HISTORY_KINDS = [["all", "All"], ["visit", "Visits"], ["test", "Tests"], ["med", "Medications"], ["doc", "Faxes"], ["pa", "Approvals"]];
-/* Office steps in between stay in the activity log. */
+export const HISTORY_KINDS = [["all", "All"], ["visit", "Encounters"], ["test", "Results"], ["med", "Medications"], ["doc", "Faxes"], ["pa", "Prior auths"]];
+/* Office steps in between stay in the audit log. */
 const MILESTONES = ["DRAFT", "SUBMITTED", "APPROVED", "DENIED", "APPEAL"];
 
 export function historyOf(p, { records, cases, queue }) {
@@ -14,7 +14,7 @@ export function historyOf(p, { records, cases, queue }) {
   recordsOf(records, p.id, "test").forEach((r) => add(r.date, "test", `${r.name} ${r.value}`, r.flag, { rec: r.id }));
   recordsOf(records, p.id, "med").forEach((r) => {
     add(r.written, "med", `${r.name} prescribed`, r.sig, { rec: r.id });
-    r.fills.forEach(([d, n]) => add(d, "med", `${r.name} refilled`, `${n}-day supply`, { rec: r.id }));
+    r.fills.forEach(([d, n]) => add(d, "med", `${r.name} filled`, `${n}-day supply`, { rec: r.id }));
   });
   queue.filter((q) => !q.low && q.who.startsWith(p.name)).forEach((q) => add(isoDay(q.at), "doc", q.title, `${q.channel === "VOICEMAIL" ? "Voicemail" : "Fax"} ${q.dir === "OUTBOUND" ? "sent" : "received"}`, { doc: q.id }, q.at));
   requestsOf(cases, p.id).forEach((cs) => cs.history.filter(([step]) => MILESTONES.includes(step)).forEach(([step, at]) => add(isoDay(at), "pa", STEP_NEWS[step], orderOf(records, cs).brief, { pa: cs.id }, at)));

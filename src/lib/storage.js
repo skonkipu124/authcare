@@ -2,7 +2,7 @@ import { BASE } from "./time.js";
 
 /* Keeps the demo's changes in this browser, so a reload carries on. Nothing is sent anywhere. */
 const KEY = "authcare-demo";
-const VERSION = 1;
+const VERSION = 2;
 
 export function loadDemo() {
   try {

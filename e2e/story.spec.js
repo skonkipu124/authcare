@@ -71,6 +71,8 @@ test("sign-in names sit behind the box, then land on their strips", async ({ pag
   expect(faxes.left < form.left && faxes.right > form.left && pa.left < form.right && pa.right > form.right).toBe(true);
   expect(Math.max(Math.abs(faxes.y - form.y), Math.abs(pa.y - form.y))).toBeLessThan(1);
   expect(pa.h).toBeLessThan(form.h);
+  const size = (side) => page.locator(`[data-name="${side}"]`).evaluate((el) => getComputedStyle(el).fontSize);
+  expect(await size("left")).toBe(await size("right"));
   await button(page, "Sign in").click();
   /* Hold the animation at the moment the doors stop. */
   await page.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 899.9; }));

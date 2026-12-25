@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Both panel names on the sign-in page are the same size.
+
 ## 1.8.0
 
 - A demo sign-in page opens the app. Two doors part and settle as the Faxes and Prior authorization strips, then the patients appear. The panel names wait half hidden behind the sign-in box and travel with the doors to their strips. **Sign out** returns to it.

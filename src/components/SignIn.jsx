@@ -26,19 +26,16 @@ function Door({ which, to }) {
 
 /* A section name, about half hidden behind the edge of the sign-in box. The top of the letters shows, which is the part people read by.
    It travels with its door and lands on the name already printed on the strip. */
-const PHONE = 480;
-const NAMES = { left: ["Faxes", 60], right: ["Prior authorization", 38] };
+const NAME_SIZE = 38;
+const NAMES = { left: "Faxes", right: "Prior authorization" };
 function Name({ which, to }) {
-  const [text, full] = NAMES[which];
-  /* Phones have little room beside the box, so both names take the smaller size. */
-  const [size] = useState(() => (window.innerWidth < PHONE ? NAMES.right[1] : full));
   const end = to && to[which];
   return (
     <span data-name={which} aria-hidden="true" className="absolute uppercase whitespace-nowrap" style={{
-      ...stencil, [which]: 0, top: "50%", writingMode: "vertical-rl", fontSize: size, lineHeight: 1, color: SIDE[which].text, opacity: !to ? 0.45 : to.settled ? 0 : STRIP_NAME.opacity,
-      transform: `translate(${which === "left" ? "-60%" : "60%"}, -50%) ${end ? `translate(${end.x}px, ${end.y}px) scale(${STRIP_NAME.fontSize / size})` : "translate(0px, 0px) scale(1)"} rotate(${which === "left" ? 180 : 0}deg)`,
+      ...stencil, [which]: 0, top: "50%", writingMode: "vertical-rl", fontSize: NAME_SIZE, lineHeight: 1, color: SIDE[which].text, opacity: !to ? 0.45 : to.settled ? 0 : STRIP_NAME.opacity,
+      transform: `translate(${which === "left" ? "-60%" : "60%"}, -50%) ${end ? `translate(${end.x}px, ${end.y}px) scale(${STRIP_NAME.fontSize / NAME_SIZE})` : "translate(0px, 0px) scale(1)"} rotate(${which === "left" ? 180 : 0}deg)`,
       transition: `transform ${MOVE}, opacity ${to && to.settled ? FADE : SLIDE}ms ease`,
-    }}>{text}</span>
+    }}>{NAMES[which]}</span>
   );
 }
 

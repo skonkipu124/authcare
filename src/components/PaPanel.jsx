@@ -3,14 +3,14 @@ import {
   Activity, AlertTriangle, Check, CheckCircle2, ChevronRight, Copy, Eye, FileText, Layers, Link2, Loader2, Lock,
   PenLine, Play, Send, ShieldCheck, Stethoscope, X,
 } from "lucide-react";
-import { mono } from "../theme.js";
+import { mono, code } from "../theme.js";
 import { useApp } from "../context.js";
 import { isoDay, hhmm, daysOld } from "../lib/time.js";
 import { LAB_LIMIT, CORR_MAYA, PRESCRIBER } from "../data/fixtures.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
-import { bar, human, tone, STEPS, STEP_LABEL, FSM_TONE } from "../lib/labels.js";
-import { Chip, Btn, IconBtn, Segmented, AiStrip } from "./ui.jsx";
+import { bar, human, STEPS, STEP_LABEL, FSM_TONE } from "../lib/labels.js";
+import { Chip, Btn, IconBtn, Segmented, AiStrip, BarTheme, Tile } from "./ui.jsx";
 
 /* Right sidecar: PA workspace */
 
@@ -63,10 +63,10 @@ function PhaseBanner() {
   const [res, setRes] = useState("Claim");
   if (mode === "p1") {
     return (
-      <section key="p1" data-flash="c:mode" className={`ac-fade ${flashCls("c:mode")}`} style={{ padding: 16, borderBottom: `1px solid ${t.border}` }}>
+      <section key="p1" data-flash="c:mode" className={`ac-fade ${flashCls("c:mode")}`} style={{ padding: 16, backgroundColor: t.accentBg, borderBottom: `1px solid ${t.border}` }}>
         <div style={{ fontSize: 12, color: t.text2 }}>Pharmacy-initiated access key</div>
         <div className="flex items-center justify-between gap-2" style={{ marginTop: 4 }}>
-          <span className="font-bold select-all" style={{ ...mono, fontSize: 18, color: t.text }}>{pc.accessKey}</span>
+          <span className="font-bold select-all" style={{ ...mono, fontSize: 18, letterSpacing: ".02em", color: t.accent }}>{pc.accessKey}</span>
           <CopyBtn text={pc.accessKey} label="Copy access key" />
         </div>
         <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: "16px", color: t.text2 }}>Wraps existing clearinghouse — zero tab-switching</p>
@@ -89,7 +89,7 @@ function PhaseBanner() {
           {Object.keys(set).map((r) => <button type="button" key={r} aria-pressed={r === key} onClick={() => setRes(r)} className="ac-press rounded-md font-medium" style={{ ...mono, fontSize: 11, padding: "4px 8px", color: r === key ? t.info : t.text2, backgroundColor: r === key ? t.infoBg : t.panel, border: `1px solid ${r === key ? t.info : t.border}` }}>{r}</button>)}
         </div>
       </div>
-      <pre tabIndex={0} aria-label={`${key} JSON`} className="ac-scroll" style={{ ...mono, margin: 0, height: 192, padding: "12px 16px", fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.sub, outlineOffset: -2, borderTop: `1px solid ${t.border}`, borderBottom: `1px solid ${t.border}` }}>{text}</pre>
+      <pre tabIndex={0} aria-label={`${key} JSON`} className="ac-scroll" style={{ ...code, margin: 0, height: 192, padding: "12px 16px", fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.sub, outlineOffset: -2, borderTop: `1px solid ${t.border}`, borderBottom: `1px solid ${t.border}` }}>{text}</pre>
       <p style={{ margin: 0, padding: "8px 16px 12px", fontSize: 12, lineHeight: "16px", color: t.text2 }}>
         Direct payer API adapter — swaps backend without changing UI.{op === "inquire" && !fhir.sent ? " A ClaimResponse appears after submission." : ""} Pharmacy-benefit drugs would route through NCPDP SCRIPT ePA; this payload models a medical-benefit payer.
       </p>
@@ -131,15 +131,16 @@ function LabActions() {
   return <Btn small kind="primary" icon={Send} disabled={busy} onClick={requestLab} aria-label="Request Updated Lab via Outbound Fax" title="Sends a targeted outbound fax to the clinic">Request Updated Lab</Btn>;
 }
 
-function Criterion({ c, i }) {
+/* `next` washes the one criterion to work on now. */
+function Criterion({ c, i, next }) {
   const { t, now, cs, flashCls, followEvidence, setModal } = useApp();
   const [kind, Icon] = CRIT_LOOK[c.status];
   const age = c.lab ? daysOld(c.lab.date, now()) : null;
   const open = !isDone(c);
   return (
-    <li data-flash={`c:${c.id}`} className={flashCls(`c:${c.id}`)} style={{ borderBottom: `1px solid ${t.border}`, ...bar(t, kind), padding: "12px 16px 12px 13px", transition: "border-color 300ms" }}>
+    <li data-flash={`c:${c.id}`} className={flashCls(`c:${c.id}`)} style={{ borderBottom: `1px solid ${t.border}`, ...bar(t, kind), backgroundColor: next ? t.gapWash : undefined, padding: "12px 16px 12px 13px", transition: "border-color 300ms" }}>
       <div className="flex gap-3">
-        <Icon size={16} color={tone(t, kind).color} aria-hidden="true" className="shrink-0" style={{ marginTop: 4 }} />
+        <Tile kind={kind} icon={Icon} />
         <div className="flex-1 min-w-0">
           <div className="font-semibold" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{`${i + 1}. ${c.title}`}</div>
           <p style={{ margin: "0px 0 8px", fontSize: 12, lineHeight: "16px", color: t.text2 }}>{c.rule}</p>
@@ -188,19 +189,27 @@ function PaFooter() {
   }
 }
 
+function PaHeader({ narrow }) {
+  const { t, pc, cs, fold } = useApp();
+  return (
+    <header className="shrink-0" style={{ padding: "12px 16px", backgroundColor: t.panel }}>
+      <div className="flex items-center gap-2">
+        {!narrow && <IconBtn icon={ChevronRight} label="Collapse prior auth panel" style={{ width: 28, height: 28 }} onClick={() => fold("right")} />}
+        <h2 className="font-bold flex-1 truncate" style={{ fontSize: 15, color: t.text }}>Prior Auth Workspace</h2>
+        <Chip kind={FSM_TONE[cs.fsm]} title={cs.fsm}>{human(cs.fsm)}</Chip>
+      </div>
+      <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}><b style={{ color: t.text }}>{pc.name}</b>, {pc.order.brief}</p>
+    </header>
+  );
+}
+
 export default function PaPanel({ width, narrow }) {
-  const { t, pc, cs, ai, paRef, fold, flashCls } = useApp();
+  const { t, cs, ai, paRef, flashCls } = useApp();
   const done = cs.criteria.filter(isDone).length;
+  const next = cs.criteria.find((c) => !isDone(c));
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <header className="shrink-0" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-        <div className="flex items-center gap-2">
-          {!narrow && <IconBtn icon={ChevronRight} label="Collapse prior auth panel" style={{ width: 28, height: 28 }} onClick={() => fold("right")} />}
-          <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 15, color: t.text }}>Prior Auth Workspace</h2>
-          <Chip kind={FSM_TONE[cs.fsm]} title={cs.fsm}>{human(cs.fsm)}</Chip>
-        </div>
-        <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}><b style={{ color: t.text }}>{pc.name}</b>, {pc.order.brief}</p>
-      </header>
+      <BarTheme><PaHeader narrow={narrow} /></BarTheme>
       <div ref={paRef} className="ac-scroll flex-1 flex flex-col">
         <div className="shrink-0" style={{ padding: "16px 12px", borderBottom: `1px solid ${t.border}` }}><Stepper fsm={cs.fsm} compact={width < 345} /></div>
         {ai && ai.where === "pa" && <div className="shrink-0" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}><AiStrip ai={ai} /></div>}
@@ -210,7 +219,7 @@ export default function PaPanel({ width, narrow }) {
             <h3 className="font-semibold" style={{ fontSize: 14, color: t.text }}>Formulary criteria</h3>
             <span style={{ ...mono, fontSize: 12, color: t.text2 }}>{done} of 4 met</span>
           </div>
-          <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.map((c, i) => <Criterion key={c.id} c={c} i={i} />)}</ol>
+          <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.map((c, i) => <Criterion key={c.id} c={c} i={i} next={c === next} />)}</ol>
         </section>
         <p className="shrink-0" style={{ margin: 0, padding: 16, fontSize: 12, lineHeight: "16px", color: t.text2 }}>AuthCare matches administrative facts. It never makes a clinical decision or signs for a prescriber.</p>
       </div>

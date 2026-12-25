@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { mono } from "../theme.js";
+import { clock } from "../theme.js";
 import { useApp } from "../context.js";
 import { IconBtn } from "./ui.jsx";
 
@@ -25,7 +25,7 @@ export default function VoicePlayer({ item, transcript }) {
         <div className="flex items-center flex-1 min-w-0" style={{ height: 24, gap: 2 }} aria-hidden="true">
           {WAVE.map((h, i) => <span key={i} className="flex-1 rounded-full" style={{ height: `${h}%`, backgroundColor: i / WAVE.length < pos / VM_LEN ? t.accent : t.strong, transition: "background-color 150ms" }} />)}
         </div>
-        <span style={{ ...mono, fontSize: 11, color: t.text2 }}>{`0:${String(sec).padStart(2, "0")} / 0:${VM_LEN}`}</span>
+        <span style={{ ...clock, fontSize: 11, color: t.text2 }}>{`0:${String(sec).padStart(2, "0")} / 0:${VM_LEN}`}</span>
       </div>
       {transcript && <div style={{ marginTop: 12, fontSize: 13, lineHeight: "24px", color: t.text }}>
         <div className="font-semibold" style={{ fontSize: 12, color: t.text2 }}>AI transcript. Select a phrase to jump to it.</div>

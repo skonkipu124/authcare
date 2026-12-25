@@ -3,7 +3,7 @@ import { Compass, History, Info, Moon, RotateCcw, Stethoscope, Sun } from "lucid
 import { useApp } from "../context.js";
 import { CASES } from "../data/fixtures.js";
 import { tone } from "../lib/labels.js";
-import { Btn, IconBtn, Segmented } from "./ui.jsx";
+import { BarTheme, Btn, IconBtn, Segmented } from "./ui.jsx";
 
 /* Top bar */
 function RegChip({ tiny }) {
@@ -17,14 +17,14 @@ function RegChip({ tiny }) {
   );
 }
 
-export default function TopBar({ width, narrow, isDark, setDark, onReset }) {
+function Bar({ width, narrow, isDark, setDark, onReset }) {
   const { t, s, caseId, switchCase, mode, setMode, setModal, setAuditOpen, guide, setGuide } = useApp();
   const roomy = width >= 1240;
   const tiny = width < 460;
   const cases = <Segmented full={narrow} label="Demo case" value={caseId} onChange={switchCase} options={Object.values(CASES).map((c) => [c.id, c.name, c.short])} />;
   const modes = <Segmented full={narrow} label="Integration mode" value={mode} onChange={setMode} options={[["p1", "Phase 1", "Sidecar Wrapper"], ["p2", "Phase 2", "Direct FHIR PAS API"]]} />;
   return (
-    <header className="shrink-0 relative" style={{ backgroundColor: t.panel, borderBottom: `1px solid ${t.border}`, zIndex: 30 }}>
+    <header className="shrink-0 relative" style={{ color: t.text, backgroundColor: t.panel, zIndex: 30 }}>
       <div className="flex items-center" style={{ height: 52, padding: tiny ? "0 10px" : "0 12px", gap: tiny ? 4 : 8 }}>
         <svg width="28" height="28" viewBox="0 0 28 28" className="shrink-0" role="img" aria-label="AuthCare"><rect width="28" height="28" rx="6" fill={t.accent} /><path d="M7 14.5l4.5 4.5L21 9" fill="none" stroke={t.accentInk} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
         {(narrow ? width >= 460 : width >= 1000) && <span className="font-bold" style={{ fontSize: 16, color: t.text }}>AuthCare</span>}
@@ -43,4 +43,8 @@ export default function TopBar({ width, narrow, isDark, setDark, onReset }) {
       {narrow && <div className="grid gap-2" style={{ gridTemplateColumns: width >= 560 ? "1fr 1.2fr" : "minmax(0, 1fr)", padding: "0 12px 8px" }}>{cases}{modes}</div>}
     </header>
   );
+}
+
+export default function TopBar(props) {
+  return <BarTheme><Bar {...props} /></BarTheme>;
 }

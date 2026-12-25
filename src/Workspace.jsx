@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Activity, ClipboardCheck, Inbox } from "lucide-react";
-import { THEMES, EASE, CSS } from "./theme.js";
+import { THEMES, EASE, CSS, cssVars } from "./theme.js";
 import { Ctx } from "./context.js";
 import { BASE } from "./lib/time.js";
 import { CORR_MAYA, CASES } from "./data/fixtures.js";
@@ -185,11 +185,10 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
     hostTab, setHostTab, bench, thread, setThread, ai, busy, toast, flashCls, openDoc, closeDoc, switchCase, followEvidence, goCriterion,
     sendToPa, requestLab, simulateReply, submitPa, act, setModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
-  const vars = { "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted };
 
   return (
     <Ctx.Provider value={value}>
-      <div ref={root} className="ac-root relative flex flex-col w-full overflow-hidden" style={{ ...vars, height: "100dvh", minHeight: narrow ? 0 : 560, backgroundColor: t.canvas, color: t.text, colorScheme: isDark ? "dark" : "light", transition: "background-color 300ms", userSelect: dragging ? "none" : "auto" }}>
+      <div ref={root} className="ac-root relative flex flex-col w-full overflow-hidden" style={{ ...cssVars(t), height: "100dvh", minHeight: narrow ? 0 : 560, backgroundColor: t.canvas, color: t.text, colorScheme: isDark ? "dark" : "light", transition: "background-color 300ms", userSelect: dragging ? "none" : "auto" }}>
         <style>{CSS}</style>
         <TopBar width={width} narrow={narrow} isDark={isDark} setDark={setDark} onReset={onReset} />
         {guide && <GuideBar width={width} />}

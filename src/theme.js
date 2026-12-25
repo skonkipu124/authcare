@@ -1,34 +1,50 @@
-
-/* Theme tokens */
+/* Theme tokens.
+   Color has two jobs. Place: blue is intake, teal is the prior authorization and every main action,
+   and the warm avatar is the patient. Meaning: green is done, amber needs work, red is urgent.
+   Meaning is always repeated in words or an icon. `bar` holds the tokens for the dark teal headers. */
+const BAR = {
+  panel: "#0D3B47", sub: "#124A58", border: "#2C6373", strong: "#5E93A2", field: "#7FB0BD",
+  text: "#FFFFFF", text2: "#C9E2E8", muted: "#A9CBD4", accent: "#FFFFFF", accentHover: "#E3F4F7", accentInk: "#0D3B47", accentBg: "#1B6476",
+  ok: "#A7F0C4", okBg: "#14523F", gap: "#FFD98A", gapBg: "#5A4312", bad: "#FFC2CC", badBg: "#6B1F33", info: "#C4DBFF", infoBg: "#22497F",
+  shadow: "0 8px 24px rgba(6,30,37,0.35)",
+};
 export const THEMES = {
   light: {
-    canvas: "#F3F6FA", panel: "#FFFFFF", sub: "#F8FAFC", border: "#DCE3EC", strong: "#B6C2D1", field: "#7486A0",
-    text: "#0F172A", text2: "#475569", muted: "#5B6B81",
-    accent: "#0E7490", accentHover: "#155E75", accentInk: "#FFFFFF", accentBg: "#ECFEFF",
-    ok: "#047857", okBg: "#ECFDF5", gap: "#B45309", gapBg: "#FFFBEB",
-    bad: "#BE123C", badBg: "#FFF1F2", info: "#1D4ED8", infoBg: "#EFF6FF",
-    desk: "#DDE3EA", paper: "#FCFBF8", ink: "#1E293B", inkSoft: "#526175", paperLine: "#D5D3CC", mark: "#B08328", markBg: "rgba(176,131,40,0.14)", liveBg: "#FEF3C7",
-    scrim: "rgba(15,23,42,0.45)", shadow: "0 8px 24px rgba(15,23,42,0.16)",
+    canvas: "#EDF4F7", panel: "#FFFFFF", sub: "#F4F8FA", border: "#D5E0E7", strong: "#A9BBC7", field: "#6F8696",
+    text: "#10242E", text2: "#435A67", muted: "#566C79",
+    accent: "#0B7285", accentHover: "#095C6B", accentInk: "#FFFFFF", accentBg: "#DDF3F7",
+    ok: "#17703A", okBg: "#DCF5E4", gap: "#9A4B00", gapBg: "#FFEFCF", gapWash: "#FFF9EC",
+    bad: "#B4173A", badBg: "#FFE3E8", info: "#1F55C4", infoBg: "#E2ECFF", infoWash: "#EDF3FF",
+    warm: "#FFD9BF", warmInk: "#7A3410",
+    desk: "#D7E2E8", paper: "#FCFBF8", ink: "#1E293B", inkSoft: "#526175", paperLine: "#D5D3CC", mark: "#B08328", markBg: "rgba(176,131,40,0.14)", liveBg: "#FFEFCF",
+    scrim: "rgba(10,35,43,0.5)", shadow: "0 8px 24px rgba(13,59,71,0.18)", bar: BAR,
   },
   dark: {
-    canvas: "#090E1A", panel: "#111827", sub: "#182235", border: "#243047", strong: "#3B4B68", field: "#6B7F9E",
-    text: "#F1F5F9", text2: "#CBD5E1", muted: "#94A3B8",
-    accent: "#22D3EE", accentHover: "#67E8F9", accentInk: "#083344", accentBg: "#164E6340",
-    ok: "#34D399", okBg: "#064E3B40", gap: "#FBBF24", gapBg: "#78350F40",
-    bad: "#FB7185", badBg: "#88133740", info: "#60A5FA", infoBg: "#1E3A8A40",
-    desk: "#0C1220", paper: "#E6EBF0", ink: "#1E293B", inkSoft: "#475569", paperLine: "#BCC6D2", mark: "#A07420", markBg: "rgba(160,116,32,0.16)", liveBg: "#78350F66",
-    scrim: "rgba(2,6,16,0.68)", shadow: "0 8px 24px rgba(0,0,0,0.5)",
+    canvas: "#0A1820", panel: "#10232D", sub: "#172E3A", border: "#264350", strong: "#41626F", field: "#6D909D",
+    text: "#EFF7F9", text2: "#C2D5DC", muted: "#97B0BA",
+    accent: "#4FD0E3", accentHover: "#83E1EF", accentInk: "#062A33", accentBg: "#134451",
+    ok: "#6FDD9A", okBg: "#143F2D", gap: "#FFC861", gapBg: "#48370F", gapWash: "#1D2A29",
+    bad: "#FF97A9", badBg: "#51202D", info: "#93BBFF", infoBg: "#1D3A66", infoWash: "#142B44",
+    warm: "#7A4526", warmInk: "#FFE3D0",
+    desk: "#0C1B23", paper: "#E6EBF0", ink: "#1E293B", inkSoft: "#475569", paperLine: "#BCC6D2", mark: "#A07420", markBg: "rgba(160,116,32,0.16)", liveBg: "#5A4312",
+    scrim: "rgba(3,12,16,0.7)", shadow: "0 8px 24px rgba(0,0,0,0.5)", bar: { ...BAR, panel: "#0C3440" },
   },
 };
-export const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+/* CSS variables the shared classes read. The dark headers set their own copy. */
+export const cssVars = (t) => ({ "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted });
+export const SANS = '"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
-export const mono = { fontFamily: MONO, fontVariantNumeric: "tabular-nums" };
+/* IDs and dates share the UI typeface. Fixed-width figures widen its hyphens, so only running clocks use them.
+   `code` is for JSON and fax headers. */
+export const mono = { fontVariantNumeric: "lining-nums" };
+export const clock = { fontVariantNumeric: "tabular-nums" };
+export const code = { fontFamily: MONO };
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 export const CSS = `
 html, body { margin: 0; }
 .ac-root { font-family: ${SANS}; -webkit-font-smoothing: antialiased; }
-.ac-root *, .ac-root *::before, .ac-root *::after { box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ac-root *, .ac-root *::before, .ac-root *::after { box-sizing: border-box; }
 .ac-root button { cursor: pointer; font-family: inherit; }
 .ac-root button:disabled { cursor: not-allowed; opacity: .55; }
 .ac-root button, .ac-root input, .ac-root textarea { outline: none; }

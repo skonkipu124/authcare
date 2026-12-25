@@ -39,4 +39,4 @@ At 960 px and wider, both panels sit over the chart and can be resized from 26% 
 
 ## Styling
 
-Tailwind handles layout and spacing. Colors come from `THEMES` in `theme.js` through inline styles, so do not use Tailwind's `dark:` classes.
+Tailwind handles layout and spacing. Colors come from `THEMES` in `theme.js` through inline styles, so do not use Tailwind's `dark:` classes. Blue marks intake, teal marks prior authorization and main actions, and green, amber and red mean done, needs work and urgent. Always pair a status color with words or an icon. The dark headers use the `bar` tokens through `BarTheme`. Keep text contrast at 4.5:1 or higher.

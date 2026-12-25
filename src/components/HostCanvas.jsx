@@ -47,7 +47,7 @@ function HostOrders() {
   return <>
     <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} role="group" aria-label="Orders">
       {orders.map((x, i) => (
-        <button type="button" key={x.name} aria-pressed={i === sel} onClick={() => setSel(i)} className="ac-press rounded-lg text-left flex flex-col items-start gap-2" style={{ padding: 12, backgroundColor: t.panel, border: `1px solid ${i === sel ? t.accent : t.border}` }}>
+        <button type="button" key={x.name} aria-pressed={i === sel} onClick={() => setSel(i)} className="ac-press rounded-lg text-left flex flex-col items-start gap-2" style={{ padding: 12, backgroundColor: i === sel ? t.accentBg : t.panel, border: `1px solid ${i === sel ? t.accent : t.border}` }}>
           <span className="font-semibold" style={{ fontSize: 13, lineHeight: "20px", color: t.text }}>{x.name}</span><span className="mt-auto"><Chip kind={x.kind}>{x.tag}</Chip></span>
         </button>
       ))}
@@ -84,11 +84,14 @@ export default function HostCanvas() {
       </div>
       <div ref={hostRef} className="ac-scroll flex-1">
         <div className="flex flex-col gap-3" style={{ padding: 16, maxWidth: 860, margin: "0 auto" }}>
-          <section>
+          <section className="flex items-start gap-4 rounded-lg" style={{ padding: 16, backgroundColor: t.panel, border: `1px solid ${t.border}` }}>
+            <span aria-hidden="true" className="flex items-center justify-center rounded-full font-bold shrink-0" style={{ width: 48, height: 48, fontSize: 17, color: t.warmInk, backgroundColor: t.warm }}>{pc.name.split(" ").map((w) => w[0]).join("")}</span>
+            <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3"><h1 className="font-bold" style={{ fontSize: 22, lineHeight: "28px" }}>{pc.name}</h1><span style={{ ...mono, fontSize: 12, color: t.text2 }}>{pc.mrn} (synthetic)</span></div>
             <p style={{ margin: "4px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>{pc.dob ? `DOB ${pc.dob} (Age ${pc.age}), ${pc.sex}` : "Demographics not included in this demo case"}<br />{pc.plan} <span style={{ ...mono, fontSize: 12 }}>{`BIN ${pc.bin} PCN ${pc.pcn} GRP ${pc.grp}`}</span><br />{PRESCRIBER.name} <span style={{ ...mono, fontSize: 12 }}>{`NPI ${PRESCRIBER.npi} (Synthetic)`}</span></p>
+            </div>
           </section>
-          <div className="flex gap-2 rounded" style={{ padding: "12px 12px 12px 9px", fontSize: 13, lineHeight: "20px", color: t.text, backgroundColor: t.panel, border: `1px solid ${t.border}`, ...bar(t, paid ? "ok" : "gap") }}>
+          <div className="flex gap-2 rounded" style={{ padding: "12px 12px 12px 9px", fontSize: 13, lineHeight: "20px", color: t.text, backgroundColor: paid ? t.okBg : t.gapBg, border: `1px solid ${paid ? t.ok : t.gap}40`, ...bar(t, paid ? "ok" : "gap") }}>
             {paid ? <CheckCircle2 size={16} color={t.ok} className="shrink-0" style={{ marginTop: 4 }} /> : <AlertTriangle size={16} color={t.gap} className="shrink-0" style={{ marginTop: 4 }} />}
             <span><b>{paid ? "Claim paid" : "Claim rejected"}:</b> {paid ? "Prior authorization on file" : pc.trigger}</span>
           </div>
@@ -100,7 +103,7 @@ export default function HostCanvas() {
           {hostTab === "orders" && <HostOrders key={pc.id} />}
           {hostTab === "labs" && <>
             <HostCard card="a1c" title="HbA1c" right={<Chip kind={stale ? "gap" : "ok"} icon={stale ? AlertTriangle : Check}>{stale ? `Stale, ${age} days old` : `Current, ${age} days old`}</Chip>}>
-              <div className="font-bold" style={{ fontSize: 30, lineHeight: "36px" }}>{pc.lab.value}%</div>
+              <div className="font-bold" style={{ fontSize: 30, lineHeight: "36px", color: stale ? t.gap : t.ok }}>{pc.lab.value}%</div>
               <div style={{ marginTop: 8 }}><Facts rows={[["Collected", pc.lab.date, 1], ["LOINC", "4548-4", 1], ["Range", "4.0–5.6%"], ["Source", "FHIR Observation"]]} /></div>
               {newLab && <p style={{ margin: "12px 0 0", paddingLeft: 9, fontSize: 12, lineHeight: "16px", color: t.info, ...bar(t, "info") }}>A newer result ({cs.criteria[2].lab.value}%, {cs.criteria[2].lab.date}) arrived through AuthCare. It has not been filed to this chart.</p>}
             </HostCard>

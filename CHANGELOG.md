@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (2026-12-25)
+
+Color and type. The layout, workflow and data are unchanged.
+
+- Color marks place: blue for intake, teal for prior authorization and main actions, a warm avatar for the patient
+- Color marks meaning: green is done, amber needs work, red is urgent, always with words or an icon
+- The criterion to work on next has an amber background
+- Inter replaces the system typeface; monospace is kept for JSON and fax headers
+
 ## 1.0.0 (2026-12-25)
 
 First standalone release.

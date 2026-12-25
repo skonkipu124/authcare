@@ -1,20 +1,20 @@
 import { useState } from "react";
 import {
-  AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, Clock, Link2, Lock, Mail, Play,
+  AlertTriangle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, Clock, Inbox, Link2, Lock, Mail, Play,
   Printer, Scissors, Search, Send, ShieldCheck, User, Voicemail, X,
 } from "lucide-react";
-import { mono } from "../theme.js";
+import { mono, code } from "../theme.js";
 import { useApp } from "../context.js";
 import { isoDay, hhmm } from "../lib/time.js";
 import { bindBlocker } from "../state/reducer.js";
 import { bar, human } from "../lib/labels.js";
-import { Chip, Btn, IconBtn, AiStrip, SlaTimer } from "./ui.jsx";
+import { Chip, Btn, IconBtn, AiStrip, SlaTimer, Tile } from "./ui.jsx";
 import DocViewer from "./DocViewer.jsx";
 import VoicePlayer from "./VoicePlayer.jsx";
 
 /* Left sidecar: intake queue */
 const CHANNEL_ICON = { FAX: Printer, EMAIL: Mail, VOICEMAIL: Voicemail };
-const STATUS_TONE = { NEW: "accent", ATTACHED_TO_PA: "ok", WAITING_ON_CLINIC: "gap", RESOLVED: "ok" };
+const STATUS_TONE = { NEW: "info", ATTACHED_TO_PA: "ok", WAITING_ON_CLINIC: "gap", RESOLVED: "ok" };
 const needsReview = (q) => q.conf !== null && q.conf < 0.8 && !q.verified;
 const FILTERS = [
   ["hitl", "Needs Review (HITL)", needsReview],
@@ -64,7 +64,7 @@ function QueueRow({ item }) {
   return (
     <article data-flash={`q:${item.id}`} className={`ac-row shrink-0 ${flashCls(`q:${item.id}`)}`} style={{ borderBottom: `1px solid ${t.border}`, ...bar(t, edge), padding: "12px 12px 12px 13px" }}>
       <div className="flex items-start gap-2">
-        <Icon size={16} color={t.text2} aria-label={item.channel} className="shrink-0" style={{ marginTop: 4 }} />
+        <Tile kind={edge || "info"} icon={Icon} label={item.channel} />
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
             <button type="button" onClick={() => openDoc(item.id, 1)} title={item.title} aria-label={`Open ${item.id}: ${item.title}`} className="ac-open flex-1 min-w-0 truncate text-left font-semibold" style={{ fontSize: 13, lineHeight: "20px", color: t.text }}>{item.title}</button>
@@ -80,7 +80,7 @@ function QueueRow({ item }) {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1" style={{ marginTop: 4 }}>
+      <div className="flex flex-wrap items-center gap-1" style={{ marginTop: 4, paddingLeft: 36 }}>
         {out ? <OutboundStatus item={item} />
           : urgent ? <SlaTimer deadline={item.deadline} />
           : review ? <Chip kind="gap" icon={AlertTriangle}>Needs Review</Chip>
@@ -90,7 +90,7 @@ function QueueRow({ item }) {
         {item.conf !== null && <Chip kind={item.conf < 0.8 ? "gap" : "plain"} code title="Extraction confidence">{item.conf.toFixed(2)}</Chip>}
       </div>
       {item.channel === "VOICEMAIL" && <div className="ac-over" style={{ marginTop: 8 }}><VoicePlayer item={item} /></div>}
-      {(review || item.splittable || canReply || item.corr) && <div className="flex flex-wrap items-center gap-2" style={{ marginTop: 8 }}>
+      {(review || item.splittable || canReply || item.corr) && <div className="flex flex-wrap items-center gap-2" style={{ marginTop: 8, paddingLeft: 36 }}>
         {review && <span className="ac-over"><Btn small icon={AlertTriangle} onClick={() => openDoc(item.id, 1)}>Verify</Btn></span>}
         {item.splittable && <span className="ac-over"><Btn small icon={Scissors} onClick={() => act.split(item.id)}>Split Bundle</Btn></span>}
         {canReply && <span className="ac-over"><Btn small kind="demo" icon={Play} disabled={busy} onClick={simulateReply}>Simulate Clinic Reply</Btn></span>}
@@ -110,7 +110,7 @@ function Workbench({ item, page, width }) {
   const attached = item.status === "ATTACHED_TO_PA";
   return (
     <section aria-label={`Document workbench ${item.id}`} className="ac-bench absolute inset-0 flex flex-col" style={{ backgroundColor: t.panel, zIndex: 5 }}>
-      <header className="flex items-center gap-2 shrink-0" style={{ padding: 12, borderBottom: `1px solid ${t.border}` }}>
+      <header className="flex items-center gap-2 shrink-0" style={{ padding: 12, backgroundColor: t.infoWash, borderBottom: `1px solid ${t.border}` }}>
         <IconBtn icon={ChevronLeft} label="Back to queue" onClick={closeDoc} />
         <div className="min-w-0 flex-1">
           <div className="font-semibold truncate" style={{ fontSize: 14, color: t.text }}>{item.title}</div>
@@ -127,7 +127,7 @@ function Workbench({ item, page, width }) {
               <button type="button" onClick={() => setJson(!json)} aria-pressed={json} className="rounded font-semibold" style={{ ...mono, fontSize: 11, color: t.accent, padding: "4px 8px", minHeight: 28 }}>{json ? "Edit fields" : "{ } JSON"}</button>
             </div>
             {json
-              ? <pre className="ac-scroll rounded-lg" style={{ ...mono, fontSize: 11, lineHeight: "16px", padding: 12, margin: 0, color: t.text, backgroundColor: t.sub, border: `1px solid ${t.border}` }}>{JSON.stringify({ ...Object.fromEntries(item.fields.map((f) => [f.k, f.v])), confidenceScore: item.conf }, null, 2)}</pre>
+              ? <pre className="ac-scroll rounded-lg" style={{ ...code, fontSize: 11, lineHeight: "16px", padding: 12, margin: 0, color: t.text, backgroundColor: t.sub, border: `1px solid ${t.border}` }}>{JSON.stringify({ ...Object.fromEntries(item.fields.map((f) => [f.k, f.v])), confidenceScore: item.conf }, null, 2)}</pre>
               : <div className="flex flex-col gap-2">
                 {item.fields.map((f) => {
                   const bad = f.v.includes("?") || !f.v.trim();
@@ -177,27 +177,28 @@ export default function IntakePanel({ width, narrow }) {
   const item = bench && s.queue.find((i) => i.id === bench.id);
   return (
     <div className="relative h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <header className="shrink-0" style={{ padding: "12px 16px 12px", borderBottom: `1px solid ${t.border}` }}>
+      <header className="shrink-0" style={{ padding: "12px 16px 12px", backgroundColor: t.infoWash, borderBottom: `1px solid ${t.border}` }}>
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold flex-1" style={{ fontSize: 15, color: t.text }}>Intake Triage</h2>
+          {width >= 310 && <Tile kind="info" icon={Inbox} />}
+          <h2 className="font-bold flex-1" style={{ fontSize: 15, color: t.text }}>Intake Triage</h2>
           {!narrow && [30, 38].map((p) => <button type="button" key={p} aria-label={`Set intake panel to ${p}%`} aria-pressed={Math.round(side.left.pct) === p} onClick={() => resizeSide("left", p)} className="ac-press ac-soft rounded-md" style={{ ...mono, fontSize: 11, padding: "4px 8px", color: Math.round(side.left.pct) === p ? t.accent : t.text2, border: `1px solid ${t.border}`, backgroundColor: t.panel }}>{p}%</button>)}
           {!narrow && <IconBtn icon={ChevronLeft} label="Collapse intake panel" style={{ width: 28, height: 28 }} onClick={() => fold("left")} />}
         </div>
         <div className="grid grid-cols-3" role="group" aria-label="Direction" style={{ marginTop: 8 }}>
           {[["ALL", "All"], ["INBOUND", "Inbound"], ["OUTBOUND", "Outbound"]].map(([v, l]) => (
-            <button type="button" key={v} aria-pressed={dir === v} onClick={() => setDir(v)} className="font-semibold whitespace-nowrap" style={{ fontSize: 13, padding: "8px 0", color: dir === v ? t.accent : t.text2, borderBottom: `2px solid ${dir === v ? t.accent : t.border}`, transition: "color 180ms, border-color 180ms" }}>
+            <button type="button" key={v} aria-pressed={dir === v} onClick={() => setDir(v)} className="font-semibold whitespace-nowrap" style={{ fontSize: 13, padding: "8px 0", color: dir === v ? t.info : t.text2, borderBottom: `2px solid ${dir === v ? t.info : t.border}`, transition: "color 180ms, border-color 180ms" }}>
               {l} <span style={{ ...mono, fontSize: 11 }}>{count(v)}</span>
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 rounded-md" style={{ marginTop: 12, padding: "0 12px", backgroundColor: t.sub, border: `1px solid ${t.field}` }}>
+        <div className="flex items-center gap-2 rounded-md" style={{ marginTop: 12, padding: "0 12px", backgroundColor: t.panel, border: `1px solid ${t.field}` }}>
           <Search size={14} color={t.muted} aria-hidden="true" />
           <input id="queue-search" aria-label="Search queue" placeholder="Search patient, ID or thread" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} className="flex-1 min-w-0" style={{ fontSize: 13, padding: "8px 0", border: 0, backgroundColor: "transparent", color: t.text }} />
           {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="flex items-center justify-center shrink-0" style={{ width: 28, height: 28, color: t.text2 }}><X size={14} /></button>}
         </div>
         <div className="flex flex-wrap gap-1" style={{ marginTop: 8 }}>
           {FILTERS.map(([k, l]) => (
-            <button type="button" key={k} aria-pressed={chip === k} onClick={() => setChip(chip === k ? null : k)} className="ac-press rounded font-medium whitespace-nowrap" style={{ fontSize: 12, lineHeight: "16px", padding: "4px 8px", color: chip === k ? t.accent : t.text2, backgroundColor: chip === k ? t.accentBg : t.panel, border: `1px solid ${chip === k ? t.accent : t.border}` }}>{l}</button>
+            <button type="button" key={k} aria-pressed={chip === k} onClick={() => setChip(chip === k ? null : k)} className="ac-press rounded font-medium whitespace-nowrap" style={{ fontSize: 12, lineHeight: "16px", padding: "4px 8px", color: chip === k ? t.panel : t.text2, backgroundColor: chip === k ? t.info : t.panel, border: `1px solid ${chip === k ? t.info : t.border}` }}>{l}</button>
           ))}
         </div>
       </header>

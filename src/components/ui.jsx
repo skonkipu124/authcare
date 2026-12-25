@@ -1,8 +1,20 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, Clock, Loader2 } from "lucide-react";
-import { mono, EASE } from "../theme.js";
-import { useApp } from "../context.js";
+import { mono, clock, EASE, cssVars } from "../theme.js";
+import { Ctx, useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
+
+/* Dark teal header. Everything inside reads the header tokens, so shared controls keep their contrast. */
+export function BarTheme({ children }) {
+  const app = useApp();
+  return <Ctx.Provider value={{ ...app, t: app.t.bar }}><div style={cssVars(app.t.bar)}>{children}</div></Ctx.Provider>;
+}
+
+/* Icon on a tinted square, colored by meaning. */
+export function Tile({ kind, icon: Icon, size = 28, label }) {
+  const { t } = useApp();
+  return <span className="inline-flex items-center justify-center shrink-0" style={{ ...tone(t, kind), width: size, height: size, borderRadius: 7 }}><Icon size={Math.round(size * 0.57)} aria-label={label} aria-hidden={label ? undefined : "true"} /></span>;
+}
 
 export function Chip({ kind = "plain", icon: Icon, children, onClick, title, code }) {
   const { t } = useApp();
@@ -82,7 +94,7 @@ export function SlaTimer({ deadline }) {
   const left = Math.max(0, Math.floor((deadline - now()) / 1000));
   const p = (n) => String(n).padStart(2, "0");
   return (
-    <span className="inline-flex items-center gap-1 rounded-md font-bold" style={{ ...mono, ...tone(t, "bad"), border: `1px solid ${t.bad}66`, fontSize: 11, lineHeight: "16px", padding: "0 8px" }}>
+    <span className="inline-flex items-center gap-1 rounded-md font-bold" style={{ ...clock, ...tone(t, "bad"), border: `1px solid ${t.bad}66`, fontSize: 11, lineHeight: "16px", padding: "0 8px" }}>
       <Clock size={12} aria-hidden="true" />{left ? `${p(Math.floor(left / 3600))}:${p(Math.floor(left / 60) % 60)}:${p(left % 60)} remaining` : "SLA window passed"}
     </span>
   );

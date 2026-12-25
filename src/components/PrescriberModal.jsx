@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { CheckCircle2, ChevronDown, FlaskConical, Info, PenLine, ShieldCheck, Stethoscope, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, FlaskConical, Info, PenLine, ShieldCheck, X } from "lucide-react";
 import { EASE } from "../theme.js";
 import { useApp } from "../context.js";
 import { isoDay, hhmm } from "../lib/time.js";
 import { PRESCRIBER, RATIONALES } from "../data/fixtures.js";
 import { isDone } from "../state/reducer.js";
 import { bar } from "../lib/labels.js";
-import { Btn, IconBtn } from "./ui.jsx";
+import { Btn, HeadBtn, PanelHead } from "./ui.jsx";
 import { useDialog } from "../hooks/useDialog.js";
 
 export default function PrescriberModal() {
@@ -21,12 +21,9 @@ export default function PrescriberModal() {
   const factSource = { c1: ["E11.65 + Z79.84 on the active problem list", "Verified in chart"], c2: [`Metformin 1000 mg, ${pc.fillNote}`, `Last fill ${pc.fills[0][0]}`], c3: [`HbA1c ${cs.criteria[2].lab.value}%`, `Collected ${cs.criteria[2].lab.date}`] };
   return (
     <div className="ac-fade absolute inset-0 flex items-center justify-center" style={{ zIndex: 50, padding: 16, backgroundColor: t.scrim }} onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Prescriber review and attest" className="ac-rise ac-scroll w-full" style={{ borderRadius: 10, maxWidth: 560, maxHeight: "100%", backgroundColor: t.panel, color: t.text, border: `1px solid ${t.border}`, boxShadow: t.shadow, outline: "none" }}>
-        <header className="flex items-start gap-3" style={{ padding: "16px 20px 16px", borderBottom: `1px solid ${t.border}` }}>
-          <Stethoscope size={20} color={t.accent} className="shrink-0" style={{ marginTop: 4 }} aria-hidden="true" />
-          <div className="flex-1 min-w-0"><h2 className="font-bold" style={{ fontSize: 18, lineHeight: "24px" }}>Review &amp; Attest</h2><p style={{ margin: "4px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>For {PRESCRIBER.name}. {pc.name}, {pc.order.brief}. {pc.order.sig}.</p></div>
-          <IconBtn icon={X} label="Close" onClick={() => setModal(false)} />
-        </header>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Prescriber review and attest" className="ac-rise ac-scroll w-full" style={{ borderRadius: 12, maxWidth: 560, maxHeight: "100%", backgroundColor: t.panel, color: t.text, border: `1px solid ${t.border}`, boxShadow: t.shadow, outline: "none" }}>
+        <PanelHead title="Review & Attest" sub={`For ${PRESCRIBER.name}`} right={<HeadBtn icon={X} label="Close" onClick={() => setModal(false)} />} />
+        <p style={{ margin: 0, padding: "16px 20px 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}><b style={{ color: t.text }}>{pc.name}</b>, {pc.order.brief}. {pc.order.sig}.</p>
         <div className="flex flex-col gap-4" style={{ padding: 20 }}>
           <div style={{ borderBottom: `1px solid ${t.border}` }}>
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 w-full text-left font-medium" style={{ padding: "0 0 12px", fontSize: 13, lineHeight: "20px", color: t.text }}>

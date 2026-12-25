@@ -1,28 +1,36 @@
 
 /* Theme tokens */
+/* `fill` holds the solid tag colors. White text passes 4.5:1 on every one of them. */
+const FILL = { ok: "#2E7D32", gap: "#B45309", bad: "#C81E4A", info: "#0077B6", accent: "#0077B6", violet: "#8E33D1", slate: "#5B5766" };
+const NAV = { nav: "#2D2836", navRaised: "#423E4A", navLine: "#453F50", navText: "#F3F1F6", navMuted: "#B7B2C2", navAccent: "#33B5F5", headText: "#FFFFFF", headMuted: "#C9C5D3" };
+
 export const THEMES = {
   light: {
-    canvas: "#F3F6FA", panel: "#FFFFFF", sub: "#F8FAFC", border: "#DCE3EC", strong: "#B6C2D1", field: "#7486A0",
-    text: "#0F172A", text2: "#475569", muted: "#5B6B81",
-    accent: "#0E7490", accentHover: "#155E75", accentInk: "#FFFFFF", accentBg: "#ECFEFF",
-    ok: "#047857", okBg: "#ECFDF5", gap: "#B45309", gapBg: "#FFFBEB",
-    bad: "#BE123C", badBg: "#FFF1F2", info: "#1D4ED8", infoBg: "#EFF6FF",
-    desk: "#DDE3EA", paper: "#FCFBF8", ink: "#1E293B", inkSoft: "#526175", paperLine: "#D5D3CC", mark: "#B08328", markBg: "rgba(176,131,40,0.14)", liveBg: "#FEF3C7",
-    scrim: "rgba(15,23,42,0.45)", shadow: "0 8px 24px rgba(15,23,42,0.16)",
+    ...NAV, fill: FILL, head: "#121016",
+    canvas: "#F6F6F8", panel: "#FFFFFF", sub: "#F4F5F7", border: "#E6E6EB", strong: "#C9C7D1", field: "#85828F",
+    text: "#1B1822", text2: "#5B5766", muted: "#6B6776",
+    accent: "#0077B6", accentHover: "#00639A", accentInk: "#FFFFFF", accentBg: "#E8F5FC",
+    ok: "#2E7D32", okBg: "#EDF7ED", gap: "#B45309", gapBg: "#FFF7E8",
+    bad: "#C81E4A", badBg: "#FFF0F3", info: "#0077B6", infoBg: "#E8F5FC",
+    desk: "#EFEFF2", paper: "#FFFFFF", ink: "#1B1822", inkSoft: "#5B5766", paperLine: "#D9D8DE", mark: "#B08328", markBg: "rgba(176,131,40,0.14)", liveBg: "#FEF3C7",
+    scrim: "rgba(27,24,34,0.5)", shadow: "0 10px 30px rgba(27,24,34,0.18)",
   },
   dark: {
-    canvas: "#090E1A", panel: "#111827", sub: "#182235", border: "#243047", strong: "#3B4B68", field: "#6B7F9E",
-    text: "#F1F5F9", text2: "#CBD5E1", muted: "#94A3B8",
-    accent: "#22D3EE", accentHover: "#67E8F9", accentInk: "#083344", accentBg: "#164E6340",
-    ok: "#34D399", okBg: "#064E3B40", gap: "#FBBF24", gapBg: "#78350F40",
-    bad: "#FB7185", badBg: "#88133740", info: "#60A5FA", infoBg: "#1E3A8A40",
-    desk: "#0C1220", paper: "#E6EBF0", ink: "#1E293B", inkSoft: "#475569", paperLine: "#BCC6D2", mark: "#A07420", markBg: "rgba(160,116,32,0.16)", liveBg: "#78350F66",
-    scrim: "rgba(2,6,16,0.68)", shadow: "0 8px 24px rgba(0,0,0,0.5)",
+    ...NAV, fill: FILL, head: "#0B0910",
+    canvas: "#15121C", panel: "#211D2A", sub: "#2B2636", border: "#3A3446", strong: "#5A5368", field: "#827B92",
+    text: "#F4F2F7", text2: "#CFCAD8", muted: "#A8A2B5",
+    accent: "#4CBEF5", accentHover: "#83D3F9", accentInk: "#06283A", accentBg: "#0E4A6B66",
+    ok: "#7CCB80", okBg: "#1F4D2566", gap: "#F5B74E", gapBg: "#6B3F0A66",
+    bad: "#FF8FA6", badBg: "#7A163366", info: "#4CBEF5", infoBg: "#0E4A6B66",
+    desk: "#15121C", paper: "#ECEBF0", ink: "#1B1822", inkSoft: "#4F4B5A", paperLine: "#C4C2CC", mark: "#A07420", markBg: "rgba(160,116,32,0.16)", liveBg: "#6B3F0A",
+    scrim: "rgba(8,6,12,0.7)", shadow: "0 10px 30px rgba(0,0,0,0.5)",
   },
 };
-export const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+export const SANS = '"Montserrat Variable", Montserrat, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
-export const mono = { fontFamily: MONO, fontVariantNumeric: "tabular-nums" };
+/* Dates, IDs and codes: same typeface with aligned figures. `code` is for JSON and fax headers. */
+export const mono = { fontVariantNumeric: "tabular-nums" };
+export const code = { fontFamily: MONO, fontVariantNumeric: "tabular-nums" };
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 export const CSS = `
@@ -38,6 +46,9 @@ html, body { margin: 0; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }
+.ac-nav:hover { background-color: rgba(255,255,255,.07); }
+.ac-root .ac-dark button:focus-visible { outline-color: #33B5F5; }
+.ac-onhead:not(:disabled):hover { background-color: rgba(255,255,255,.14) !important; }
 .ac-row { position: relative; transition: background-color 180ms; }
 .ac-row:hover { background-color: var(--ac-sub); }
 .ac-open::after { content: ""; position: absolute; inset: 0; }

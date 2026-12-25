@@ -15,7 +15,7 @@ const HOST_TABS = [["orders", "Orders", Pill], ["labs", "Labs", FlaskConical], [
 function HostCard({ card, title, right, children }) {
   const { t, flashCls } = useApp();
   return (
-    <section data-flash={`h:${card}`} className={`rounded-lg ${flashCls(`h:${card}`)}`} style={{ backgroundColor: t.panel, border: `1px solid ${t.border}`, padding: 16 }}>
+    <section data-flash={`h:${card}`} className={flashCls(`h:${card}`)} style={{ borderRadius: 10, backgroundColor: t.panel, border: `1px solid ${t.border}`, padding: 16 }}>
       <div className="flex flex-wrap items-center justify-between gap-2" style={{ marginBottom: 8 }}><h3 className="font-semibold" style={{ fontSize: 14, color: t.text }}>{title}</h3>{right}</div>
       {children}
     </section>
@@ -45,10 +45,11 @@ function HostOrders() {
   ];
   const o = orders[sel];
   return <>
-    <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} role="group" aria-label="Orders">
+    <div className="overflow-hidden" style={{ backgroundColor: t.panel, border: `1px solid ${t.border}`, borderRadius: 10 }} role="group" aria-label="Orders">
+      <div className="flex justify-between font-medium" aria-hidden="true" style={{ padding: "8px 16px", fontSize: 12, lineHeight: "20px", color: t.text2, backgroundColor: t.sub }}><span>Order</span><span>Status</span></div>
       {orders.map((x, i) => (
-        <button type="button" key={x.name} aria-pressed={i === sel} onClick={() => setSel(i)} className="ac-press rounded-lg text-left flex flex-col items-start gap-2" style={{ padding: 12, backgroundColor: t.panel, border: `1px solid ${i === sel ? t.accent : t.border}` }}>
-          <span className="font-semibold" style={{ fontSize: 13, lineHeight: "20px", color: t.text }}>{x.name}</span><span className="mt-auto"><Chip kind={x.kind}>{x.tag}</Chip></span>
+        <button type="button" key={x.name} aria-pressed={i === sel} onClick={() => setSel(i)} className="ac-row w-full flex items-center justify-between gap-3 text-left" style={{ padding: "12px 16px 12px 13px", outlineOffset: -2, borderTop: `1px solid ${t.border}`, borderLeft: `3px solid ${i === sel ? t.accent : "transparent"}`, backgroundColor: i === sel ? t.accentBg : undefined }}>
+          <span className={i === sel ? "font-semibold" : "font-medium"} style={{ fontSize: 13, lineHeight: "20px", color: t.text }}>{x.name}</span><span className="shrink-0"><Chip kind={x.kind}>{x.tag}</Chip></span>
         </button>
       ))}
     </div>

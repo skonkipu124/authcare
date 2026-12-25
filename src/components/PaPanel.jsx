@@ -3,14 +3,14 @@ import {
   Activity, AlertTriangle, Check, CheckCircle2, ChevronRight, Copy, Eye, FileText, Layers, Link2, Loader2, Lock,
   PenLine, Play, Send, ShieldCheck, Stethoscope, X,
 } from "lucide-react";
-import { mono } from "../theme.js";
+import { mono, code } from "../theme.js";
 import { useApp } from "../context.js";
 import { isoDay, hhmm, daysOld } from "../lib/time.js";
 import { LAB_LIMIT, CORR_MAYA, PRESCRIBER } from "../data/fixtures.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
-import { bar, human, tone, STEPS, STEP_LABEL, FSM_TONE } from "../lib/labels.js";
-import { Chip, Btn, IconBtn, Segmented, AiStrip } from "./ui.jsx";
+import { bar, human, tone, STEPS, STEP_LABEL } from "../lib/labels.js";
+import { Chip, Btn, Segmented, AiStrip, PanelHead, HeadBtn } from "./ui.jsx";
 
 /* Right sidecar: PA workspace */
 
@@ -89,7 +89,7 @@ function PhaseBanner() {
           {Object.keys(set).map((r) => <button type="button" key={r} aria-pressed={r === key} onClick={() => setRes(r)} className="ac-press rounded-md font-medium" style={{ ...mono, fontSize: 11, padding: "4px 8px", color: r === key ? t.info : t.text2, backgroundColor: r === key ? t.infoBg : t.panel, border: `1px solid ${r === key ? t.info : t.border}` }}>{r}</button>)}
         </div>
       </div>
-      <pre tabIndex={0} aria-label={`${key} JSON`} className="ac-scroll" style={{ ...mono, margin: 0, height: 192, padding: "12px 16px", fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.sub, outlineOffset: -2, borderTop: `1px solid ${t.border}`, borderBottom: `1px solid ${t.border}` }}>{text}</pre>
+      <pre tabIndex={0} aria-label={`${key} JSON`} className="ac-scroll" style={{ ...code, margin: 0, height: 192, padding: "12px 16px", fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.sub, outlineOffset: -2, borderTop: `1px solid ${t.border}`, borderBottom: `1px solid ${t.border}` }}>{text}</pre>
       <p style={{ margin: 0, padding: "8px 16px 12px", fontSize: 12, lineHeight: "16px", color: t.text2 }}>
         Direct payer API adapter — swaps backend without changing UI.{op === "inquire" && !fhir.sent ? " A ClaimResponse appears after submission." : ""} Pharmacy-benefit drugs would route through NCPDP SCRIPT ePA; this payload models a medical-benefit payer.
       </p>
@@ -193,16 +193,10 @@ export default function PaPanel({ width, narrow }) {
   const done = cs.criteria.filter(isDone).length;
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <header className="shrink-0" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-        <div className="flex items-center gap-2">
-          {!narrow && <IconBtn icon={ChevronRight} label="Collapse prior auth panel" style={{ width: 28, height: 28 }} onClick={() => fold("right")} />}
-          <h2 className="font-semibold flex-1 truncate" style={{ fontSize: 15, color: t.text }}>Prior Auth Workspace</h2>
-          <Chip kind={FSM_TONE[cs.fsm]} title={cs.fsm}>{human(cs.fsm)}</Chip>
-        </div>
-        <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}><b style={{ color: t.text }}>{pc.name}</b>, {pc.order.brief}</p>
-      </header>
+      <PanelHead title="Prior Auth Workspace" sub={`${pc.name}, ${pc.order.brief}`}
+        left={!narrow && <HeadBtn icon={ChevronRight} label="Collapse prior auth panel" onClick={() => fold("right")} />} />
       <div ref={paRef} className="ac-scroll flex-1 flex flex-col">
-        <div className="shrink-0" style={{ padding: "16px 12px", borderBottom: `1px solid ${t.border}` }}><Stepper fsm={cs.fsm} compact={width < 345} /></div>
+        <div className="shrink-0" style={{ padding: "16px 12px", borderBottom: `1px solid ${t.border}` }}><Stepper fsm={cs.fsm} compact={width < 380} /></div>
         {ai && ai.where === "pa" && <div className="shrink-0" style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}><AiStrip ai={ai} /></div>}
         <div className="shrink-0"><PhaseBanner /></div>
         <section className="shrink-0">

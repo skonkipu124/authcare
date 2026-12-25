@@ -1,25 +1,32 @@
-import { Compass, X } from "lucide-react";
-import { mono } from "../theme.js";
+import { X } from "lucide-react";
 import { useApp } from "../context.js";
 import { GUIDE_STEPS, guideStep } from "../lib/guide.js";
+import TrustChips from "./TrustChips.jsx";
 import { Btn, IconBtn } from "./ui.jsx";
 
-/* One line of story plus a pointer to the next action. It never performs the action itself. */
-export default function GuideBar({ width }) {
-  const { t, s, caseId, switchCase, goCriterion, setGuide } = useApp();
+/* Top strip: one line of story, a pointer to the next action, and the demo notice.
+   It never performs the action itself. Hiding the guide leaves the notice in place. */
+export default function GuideBar({ width, narrow }) {
+  const { t, s, caseId, switchCase, goCriterion, guide, setGuide } = useApp();
   const step = guideStep(s, caseId);
   const label = step.other ? "Finished case" : step.end ? "Story complete" : `Step ${step.n} of ${GUIDE_STEPS}`;
-  const small = width < 560;
+  const progress = step.other || step.end ? GUIDE_STEPS : step.n;
   return (
-    <section aria-label="Guide" className="shrink-0 flex items-center" style={{ minHeight: 44, padding: small ? "8px 10px" : "4px 12px", gap: small ? 8 : 12, backgroundColor: t.panel, borderBottom: `1px solid ${t.border}`, zIndex: 20 }}>
-      {!small && <Compass size={16} color={t.accent} className="shrink-0" aria-hidden="true" />}
-      <p className={`flex-1 min-w-0 ${small ? "" : "flex items-baseline gap-3"}`} aria-live="polite" style={{ margin: 0, fontSize: 13, lineHeight: "18px", color: t.text }}>
-        <span className={`font-bold whitespace-nowrap ${small ? "block" : ""}`} style={{ ...mono, fontSize: 12, color: t.accent }}>{label}</span>
-        <span>{step.text}</span>
-      </p>
-      {step.other && <Btn small onClick={() => switchCase("case-glp1")}>Open Maya&apos;s case</Btn>}
-      {step.target && <Btn small onClick={() => goCriterion(step.target)}>Show me</Btn>}
-      <IconBtn icon={X} label="Hide guide" onClick={() => setGuide(false)} style={{ width: 28, height: 28, border: "1px solid transparent" }} />
-    </section>
+    <div className="shrink-0 flex flex-wrap items-center" style={{ minHeight: 60, padding: narrow ? "8px 12px" : "8px 16px", columnGap: 16, rowGap: 8, backgroundColor: t.panel, borderBottom: `1px solid ${t.border}`, position: "relative", zIndex: 20 }}>
+      {guide ? (
+        <section aria-label="Guide" className="flex-1 min-w-0 flex items-center gap-3">
+          <div className="flex-1 min-w-0" aria-live="polite">
+            <div className="flex items-center gap-2 font-semibold" style={{ fontSize: 12, lineHeight: "18px", color: t.accent }}>{label}
+              <span aria-hidden="true" className="flex" style={{ gap: 3 }}>{Array.from({ length: GUIDE_STEPS }, (_, i) => <span key={i} className="rounded-full" style={{ width: 14, height: 4, backgroundColor: i < progress ? t.accent : t.border }} />)}</span>
+            </div>
+            <p className="font-medium" style={{ margin: 0, fontSize: 13, lineHeight: "18px", color: t.text }}>{step.text}</p>
+          </div>
+          {step.other && <Btn small onClick={() => switchCase("case-glp1")}>Open Maya&apos;s case</Btn>}
+          {step.target && <Btn small onClick={() => goCriterion(step.target)}>Show me</Btn>}
+          <IconBtn icon={X} label="Hide guide" onClick={() => setGuide(false)} style={{ width: 28, height: 28, border: "1px solid transparent" }} />
+        </section>
+      ) : <span className="flex-1" />}
+      {!narrow && <TrustChips short={width < 1000} />}
+    </div>
   );
 }

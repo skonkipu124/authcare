@@ -35,8 +35,8 @@ The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A 
 
 ## Layout
 
-At 960 px and wider, both panels sit over the chart and can be resized from 26% to 38%. Opening one past 35% folds the other. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
+A dark sidebar holds cases, intake filters, integration phases and tools. It shows labels from 1360 px and icons below that. At 960 px and wider, both work panels sit over the chart and can be resized from 26% to 38%. Opening one past 35% folds the other, and windows narrower than 1168 px start with the intake panel folded. Below 960 px, the sidebar becomes a top bar and the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
 
 ## Styling
 
-Tailwind handles layout and spacing. Colors come from `THEMES` in `theme.js` through inline styles, so do not use Tailwind's `dark:` classes.
+Tailwind handles layout and spacing. Colors come from `THEMES` in `theme.js` through inline styles, so do not use Tailwind's `dark:` classes. Solid tags use the `fill` colors, which all keep white text above 4.5:1. The typeface is Montserrat, bundled with the app so it makes no font requests to other sites.

@@ -11,7 +11,8 @@ import HostCanvas from "./components/HostCanvas.jsx";
 import PrescriberModal from "./components/PrescriberModal.jsx";
 import AuditDrawer from "./components/AuditDrawer.jsx";
 import Sidecar, { RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
-import TopBar from "./components/TopBar.jsx";
+import Sidebar, { NAV_OPEN, NAV_RAIL } from "./components/Sidebar.jsx";
+import MobileBar from "./components/MobileBar.jsx";
 import GuideBar from "./components/GuideBar.jsx";
 
 /* Workspace: orchestration */
@@ -35,6 +36,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
   const [modal, setModal] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [guide, setGuide] = useState(true);
+  const [chip, setChip] = useState(null);
   const [width, setWidth] = useState(1200);
 
   const root = useRef(null);
@@ -60,13 +62,18 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
   useEffect(() => { if (wasReset) toast("Demo reset to its starting state"); }, [wasReset, toast]);
   useEffect(() => {
     const node = root.current;
-    setWidth(node.clientWidth);
+    const w0 = node.clientWidth;
+    setWidth(w0);
+    /* Mid-size windows start with one panel open, so the chart keeps its room. */
+    if (w0 >= NARROW && w0 < 1168) setSide({ left: { open: false, pct: 31 }, right: { open: true, pct: 38 } });
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(node);
     return () => ro.disconnect();
   }, []);
 
   const narrow = width < NARROW;
+  const navOpen = width >= 1360;
+  const shellW = width - (navOpen ? NAV_OPEN : NAV_RAIL);
   const pc = CASES[caseId];
   const cs = s.cases[caseId];
   const send = (a) => dispatch({ ...a, at: now() });
@@ -134,6 +141,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
   };
   /* The mode banner can be scrolled out of view, so bring it back and pulse it. */
   const changeMode = (m) => { setMode(m); reveal("pa"); pulse("c:mode", 380); };
+  const pickFilter = (k) => { setChip(k); setBench(null); reveal("queue"); };
   const goCriterion = (id) => { setModal(false); reveal("pa"); pulse(`c:${id}`, 380); };
 
   const sendToPa = (id) => {
@@ -183,7 +191,7 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
   const value = {
     t, s, now, caseId, pc, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
     hostTab, setHostTab, bench, thread, setThread, ai, busy, toast, flashCls, openDoc, closeDoc, switchCase, followEvidence, goCriterion,
-    sendToPa, requestLab, simulateReply, submitPa, act, setModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
+    sendToPa, requestLab, simulateReply, submitPa, act, setModal, setAuditOpen, guide, setGuide, navOpen, chip, setChip, pickFilter, isDark, setDark, onReset, queueRef, paRef, hostRef,
   };
   const vars = { "--ac-accent": t.accent, "--ac-hover": t.accentHover, "--ac-ink": t.accentInk, "--ac-sub": t.sub, "--ac-strong": t.strong, "--ac-muted": t.muted };
 
@@ -191,8 +199,8 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
     <Ctx.Provider value={value}>
       <div ref={root} className="ac-root relative flex flex-col w-full overflow-hidden" style={{ ...vars, height: "100dvh", minHeight: narrow ? 0 : 560, backgroundColor: t.canvas, color: t.text, colorScheme: isDark ? "dark" : "light", transition: "background-color 300ms", userSelect: dragging ? "none" : "auto" }}>
         <style>{CSS}</style>
-        <TopBar width={width} narrow={narrow} isDark={isDark} setDark={setDark} onReset={onReset} />
-        {guide && <GuideBar width={width} />}
+        {narrow && <MobileBar width={width} />}
+        {narrow && guide && <GuideBar width={width} narrow />}
         {narrow ? <>
           <div className="relative flex-1 min-h-0 overflow-hidden">
             {view === "host" && <div className="ac-fade h-full"><HostCanvas /></div>}
@@ -207,11 +215,17 @@ export default function Workspace({ isDark, setDark, onReset, wasReset }) {
             ))}
           </nav>
         </> : (
-          <div className="relative flex-1 min-h-0 overflow-hidden">
-            <div className="absolute inset-0" style={{ paddingLeft: w("left"), paddingRight: w("right"), transition: dragging ? "none" : `padding 300ms ${EASE}` }}><HostCanvas /></div>
-            <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
-              <Sidecar which="left" shellW={width} railLabel="Intake Triage" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <IntakePanel width={inner} />}</Sidecar>
-              <Sidecar which="right" shellW={width} railLabel="Prior Auth Workspace" rail={<><Ring done={4 - open} total={4} />{open > 0 && <RailBadge kind="gap" n={open} label={`${open} open gaps`} />}</>}>{(inner) => <PaPanel width={inner} />}</Sidecar>
+          <div className="flex flex-1 min-h-0">
+            <Sidebar />
+            <div className="flex-1 min-w-0 flex flex-col">
+              <GuideBar width={shellW} />
+              <div className="relative flex-1 min-h-0 overflow-hidden">
+                <div className="absolute inset-0" style={{ paddingLeft: w("left"), paddingRight: w("right"), transition: dragging ? "none" : `padding 300ms ${EASE}` }}><HostCanvas /></div>
+                <div data-shell className="absolute inset-0 pointer-events-none flex justify-between">
+                  <Sidecar which="left" shellW={shellW} railLabel="Intake Triage" rail={<><RailBadge kind="accent" n={fresh} label={`${fresh} new`} />{urgent > 0 && <RailBadge kind="bad" n={urgent} label={`${urgent} urgent`} />}</>}>{(inner) => <IntakePanel width={inner} />}</Sidecar>
+                  <Sidecar which="right" shellW={shellW} railLabel="Prior Auth Workspace" rail={<><Ring done={4 - open} total={4} />{open > 0 && <RailBadge kind="gap" n={open} label={`${open} open gaps`} />}</>}>{(inner) => <PaPanel width={inner} />}</Sidecar>
+                </div>
+              </div>
             </div>
           </div>
         )}

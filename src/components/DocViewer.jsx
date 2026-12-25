@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, RotateCw } from "lucide-react";
-import { SANS, mono, EASE } from "../theme.js";
+import { SANS, mono, code, EASE } from "../theme.js";
 import { useApp } from "../context.js";
 import { IconBtn } from "./ui.jsx";
 
@@ -14,8 +14,8 @@ function FaxPage({ page, n, total }) {
   return (
     <svg viewBox="0 0 320 416" width="100%" height="100%" role="img" aria-label={`Synthetic fax page ${n} of ${total}: ${page.title}. ${page.rows.map((r) => `${r[0]}: ${r[1]}`).join("; ")}`} style={{ display: "block", fontFamily: face }}>
       <rect x="0.5" y="0.5" width="319" height="415" fill={t.paper} stroke={t.paperLine} />
-      <text x="14" y="16" fontSize="8" fill={t.inkSoft} style={mono}>{`FROM: ${page.from}`}</text>
-      <text x="306" y="16" fontSize="8" fill={t.inkSoft} textAnchor="end" style={mono}>{`P.${n}/${total}`}</text>
+      <text x="14" y="16" fontSize="8" fill={t.inkSoft} style={code}>{`FROM: ${page.from}`}</text>
+      <text x="306" y="16" fontSize="8" fill={t.inkSoft} textAnchor="end" style={code}>{`P.${n}/${total}`}</text>
       <line x1="14" x2="306" y1="23" y2="23" stroke={t.paperLine} strokeDasharray="3 2" />
       <text x="20" y="56" fontSize={hand ? 26 : 17} fontWeight="700" fill={t.ink}>{page.title}</text>
       <text x="20" y="73" fontSize="9" fill={t.inkSoft} style={{ fontFamily: SANS }}>SYNTHETIC DOCUMENT • ZERO PHI</text>

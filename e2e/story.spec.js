@@ -71,6 +71,13 @@ test("staff must correct a low-confidence fax before verifying it", async ({ pag
   await expect(button(page, "Verified", { exact: true })).toBeVisible();
 });
 
+test("a sidebar filter opens the queue with matching items only", async ({ page }) => {
+  await button(page, "Collapse intake panel").click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Audits" }).click();
+  await expect(button(page, /^Open FAX-102/)).toBeVisible();
+  await expect(button(page, /^Open FAX-101/)).toHaveCount(0);
+});
+
 test("the guide can be hidden, shown again, and reset", async ({ page }) => {
   await button(page, "Hide guide").click();
   await expect(guide(page)).toHaveCount(0);
@@ -86,9 +93,10 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [960, 640], 
     await expect(guide(page)).toBeVisible();
     const size = await page.evaluate(() => {
       const d = document.documentElement;
-      const bar = document.querySelector(".ac-root header").firstElementChild;
-      return { x: d.scrollWidth - innerWidth, y: d.scrollHeight - innerHeight, bar: bar.scrollWidth - bar.clientWidth, root: document.querySelector(".ac-root").clientHeight - innerHeight };
+      const strip = document.querySelector("[aria-label=Guide]").parentElement;
+      return { x: d.scrollWidth - innerWidth, y: d.scrollHeight - innerHeight, strip: strip.scrollWidth - strip.clientWidth, root: document.querySelector(".ac-root").clientHeight - innerHeight };
     });
-    expect(size).toEqual({ x: 0, y: 0, bar: 0, root: 0 });
+    expect(size).toEqual({ x: 0, y: 0, strip: 0, root: 0 });
+    await expect(page.getByText("SYNTHETIC DEMO • ZERO PHI")).toBeInViewport({ ratio: 1 });
   });
 }

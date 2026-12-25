@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (2026-12-25)
+
+New look. The workflow and data are unchanged.
+
+- Dark sidebar for cases, intake filters, integration phases and tools, replacing the crowded top bar
+- Roomier intake list with solid category tags and quieter status text
+- Prior authorization panel, documents, attestation and audit log share a near-black header
+- Chart orders shown as a list
+- Montserrat typeface and a new light and dark palette
+
 ## 1.0.0 (2026-12-25)
 
 First standalone release.

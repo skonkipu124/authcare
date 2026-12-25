@@ -7,6 +7,8 @@ const LABEL = {
   FAX_RX: "Rx order", INSURANCE_AUDIT: "Insurance audit", PA_CORRESPONDENCE: "PA correspondence", REFILL_REQUEST: "Refill request", PROMOTIONAL_SPAM: "Promotional",
   AUTO_FILLED: "Auto-filled", MISSING_DOC: "Missing document", NEEDS_CLINICAL_ATTESTATION: "Needs attestation", ATTACHED_TO_PA: "Attached to PA", FAILED_FAX: "Failed", PENDING_PAYER: "Pending payer",
 };
+/* Solid tag color for each document category. */
+export const CAT_TAG = { FAX_RX: "accent", PA_CORRESPONDENCE: "violet", INSURANCE_AUDIT: "slate", REFILL_REQUEST: "ok", PROMOTIONAL_SPAM: "slate" };
 export const human = (code) => LABEL[code] || code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 
 export const tone = (t, name) => ({

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ChevronLeft, ChevronRight, ClipboardCheck, Printer } from "lucide-react";
-import { mono, EASE, SIDE } from "../theme.js";
+import { mono, stencil, EASE, SIDE } from "../theme.js";
 import { useApp } from "../context.js";
 import { tone } from "../lib/labels.js";
 
@@ -31,8 +31,8 @@ export function RailBadge({ kind, n, label }) {
   return <span title={label} className="flex items-center justify-center rounded font-bold" style={{ ...mono, ...tone(t, kind), border: `1px solid ${tone(t, kind).color}66`, fontSize: 12, minWidth: 26, height: 26 }}>{n}</span>;
 }
 
-/* One button per panel: a full-height bar on the edge that faces the patient area. A click opens or
-   closes the panel, a drag resizes it. The same element serves both states, so focus is never lost. */
+/* One button per panel, on the edge that faces the patient area. Open, it is a slim bar with an arrow.
+   Closed, it is a strip with the counts, the name and a tall arrow button. A click anywhere opens or closes the panel, a drag resizes it. The same element serves both states, so focus is never lost. */
 function ArrowBar({ which, name, rail }) {
   const { side, dragging, setDragging, resizeSide, expand, fold } = useApp();
   const t = SIDE[which];
@@ -67,16 +67,17 @@ function ArrowBar({ which, name, rail }) {
     if (e.key === "Enter" || e.key === " ") moved.current = false;
     if (open && step) { e.preventDefault(); resizeSide(which, pct + step); }
   };
-  const ease = dragging ? "none" : `width 300ms ${EASE}, height 300ms ${EASE}`;
   return (
     <button type="button" aria-expanded={open} aria-label={label} title={open ? `${label} (drag to resize)` : label}
       aria-description={open ? "Use the left and right arrow keys to resize" : undefined}
       onClick={click} onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-      className="ac-bar absolute top-0 bottom-0 grid justify-items-center"
-      style={{ [left ? "right" : "left"]: 0, width: open ? BAR : RAIL, gridTemplateRows: "1fr auto 1fr", gridTemplateColumns: "100%", padding: "16px 0", backgroundColor: t.head, color: t.text, touchAction: "none", cursor: dragging ? "col-resize" : "pointer", outlineOffset: -3, transition: ease }}>
-      <span className="flex flex-col items-center gap-3">{!open && <><Icon size={20} color={t.accent} aria-hidden="true" />{rail}</>}</span>
-      <span className="ac-arrow flex items-center justify-center" style={{ width: open ? 22 : 40, height: open ? 64 : 72, borderRadius: open ? 6 : 8, backgroundColor: t.raised, border: `1px solid ${t.strong}`, color: t.accent, transition: ease }}><Arrow size={open ? 22 : 30} strokeWidth={2.5} className="shrink-0" aria-hidden="true" /></span>
-      <span className="pt-3">{!open && <span className="font-semibold whitespace-nowrap" style={{ writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", fontSize: 14 }}>{name}</span>}</span>
+      className="ac-bar absolute top-0 bottom-0 flex flex-col items-center"
+      style={{ [left ? "right" : "left"]: 0, width: open ? BAR : RAIL, paddingTop: open ? 0 : 16, backgroundColor: t.head, color: t.text, touchAction: "none", cursor: dragging ? "col-resize" : "pointer", outlineOffset: -3, transition: dragging ? "none" : `width 300ms ${EASE}` }}>
+      {!open && <>
+        <span className="flex flex-col items-center gap-3 shrink-0"><Icon size={20} color={t.accent} aria-hidden="true" />{rail}</span>
+        <span className="uppercase whitespace-nowrap shrink-0" style={{ ...stencil, writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", margin: "16px 0", fontSize: 27, lineHeight: "32px" }}>{name}</span>
+      </>}
+      <span className="ac-press flex flex-1 min-h-0 items-center justify-center" style={open ? { width: "100%", color: t.accent } : { width: RAIL - 12, marginBottom: 6, borderRadius: 8, backgroundColor: t.raised, border: `1px solid ${t.strong}`, color: t.accent }}><Arrow size={open ? 26 : 34} strokeWidth={2.75} className="shrink-0" aria-hidden="true" /></span>
     </button>
   );
 }

@@ -47,6 +47,8 @@ const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", 
 /* IDs and dates share the UI typeface. Fixed-width figures widen its hyphens, so only running clocks use them.
    `code` is for JSON and fax headers. */
 export const mono = { fontVariantNumeric: "lining-nums" };
+/* Section names on the closed side panels only. */
+export const stencil = { fontFamily: `"Barlow Semi Condensed", ${SANS}`, fontWeight: 800, letterSpacing: "0.03em" };
 export const clock = { fontVariantNumeric: "tabular-nums" };
 export const code = { fontFamily: MONO };
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -63,7 +65,8 @@ html, body { margin: 0; }
 .ac-press { transition: transform 140ms ${EASE}, background-color 180ms, border-color 180ms, color 180ms, box-shadow 180ms; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
-.ac-bar:hover .ac-arrow { background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
+.ac-press { transition: background-color 180ms, color 180ms; }
+.ac-bar:hover .ac-press { background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }
 .ac-row { position: relative; transition: background-color 180ms; }
 .ac-row:hover { background-color: var(--ac-sub); }

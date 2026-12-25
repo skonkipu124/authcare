@@ -159,6 +159,26 @@ test("the arrows open and close each side panel", async ({ page }) => {
   await expect(pa(page).getByText("No patient selected")).toBeHidden();
 });
 
+test("the app shows one side panel at a time, and the user can open both", async ({ page }) => {
+  const [closeFaxes, closePa] = [button(page, "Close faxes"), button(page, "Close prior authorization")];
+  await openFaxes(page);
+  await openMaya(page);
+  await expect(closePa).toBeVisible();
+  await expect(button(page, "Open faxes")).toBeVisible();
+  await openFaxes(page);
+  await expect(closePa).toBeVisible();
+  await patient(page, "Marcus Chen").click();
+  await expect(button(page, "Open faxes")).toBeVisible();
+  await button(page, "View patient history").click();
+  await button(page, /Payer audit notice/).click();
+  await expect(closeFaxes).toBeVisible();
+  await expect(button(page, "Open prior authorization")).toBeVisible();
+  await button(page, "Make wider").click();
+  await button(page, "Open prior authorization").click();
+  await expect(closeFaxes).toBeVisible();
+  await expect(closePa).toBeVisible();
+});
+
 test("an arrow bar resizes its panel by drag or keyboard, and closes only on a click", async ({ page }) => {
   await openFaxes(page);
   const panel = page.getByRole("complementary", { name: "Faxes" });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 (2026-12-25)
+
+- Opening a patient closes Faxes as Prior authorization opens, and opening a fax from elsewhere closes Prior authorization
+- Both side panels stay open when you open them yourself with the arrow bars
+
 ## 1.5.0 (2026-12-25)
 
 - Sections, fields, statuses, criteria and buttons use standard medical records terms

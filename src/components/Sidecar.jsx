@@ -10,7 +10,7 @@ const BAR = 28;
 const DRAG_START = 5;
 const MIN_PCT = 26;
 const MAX_PCT = 38;
-export const FOLD_PCT = 35;
+export const BOTH_PCT = 35;
 export const clampPct = (p) => Math.min(MAX_PCT, Math.max(MIN_PCT, p));
 
 export function Ring({ done, total }) {

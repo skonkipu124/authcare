@@ -14,7 +14,7 @@ import PaPanel from "./components/PaPanel.jsx";
 import PatientPanel from "./components/PatientPanel.jsx";
 import PrescriberModal from "./components/PrescriberModal.jsx";
 import AuditDrawer from "./components/AuditDrawer.jsx";
-import Sidecar, { RAIL, FOLD_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
+import Sidecar, { RAIL, BOTH_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
 import TopBar from "./components/TopBar.jsx";
 import GuideBar from "./components/GuideBar.jsx";
 
@@ -83,21 +83,26 @@ export default function Workspace({ onReset, wasReset }) {
   const req = cs && { ...cs, order: orderOf(s.records, cs) };
   const send = (a) => dispatch({ ...a, at: now() });
 
-  /* Panel budget: past 35% there is only room for one expanded sidecar. */
-  const applySide = (which, patch) => {
+  /* A panel the app opens replaces the other one (`solo`). A panel the user opens with its arrow bar leaves the other alone,
+     and two open panels are capped so the chart keeps its share of the width. */
+  const applySide = (which, patch, solo) => {
     const cur = sideNow.current;
     const other = which === "left" ? "right" : "left";
-    const mine = { ...cur[which], ...patch };
-    const fold = cur[other].open && mine.open && (mine.pct > FOLD_PCT || cur[other].pct > FOLD_PCT);
-    const next = { ...cur, [which]: mine, [other]: fold ? { open: false, pct: Math.min(cur[other].pct, 31) } : cur[other] };
+    let mine = { ...cur[which], ...patch };
+    let rest = solo ? { ...cur[other], open: false } : cur[other];
+    if (mine.open && rest.open) [mine, rest] = [mine, rest].map((x) => ({ ...x, pct: Math.min(x.pct, BOTH_PCT) }));
+    const next = { ...cur, [which]: mine, [other]: rest };
     sideNow.current = next;
     setSide(next);
-    if (fold) toast("The other panel closed to leave room for the chart.");
   };
-  const resizeSide = (which, pct) => applySide(which, { pct: clampPct(pct), open: true });
+  const resizeSide = (which, pct, solo) => applySide(which, { pct: clampPct(pct), open: true }, solo);
   const expand = (which) => applySide(which, { open: true });
   const fold = (which) => applySide(which, { open: false });
-  const reveal = (v) => { if (narrow) setView(v); else if (v !== "host" && !sideNow.current[v === "queue" ? "left" : "right"].open) expand(v === "queue" ? "left" : "right"); };
+  const reveal = (v) => {
+    const which = { queue: "left", pa: "right" }[v];
+    if (narrow) setView(v);
+    else if (!sideNow.current[which].open) applySide(which, { open: true }, true);
+  };
 
   /* Pulse an element and scroll only its own panel, never the embedding page. */
   const pulse = (key, wait = 60) => later(() => {
@@ -142,7 +147,7 @@ export default function Workspace({ onReset, wasReset }) {
     setPatientId(id);
     setRequestId(request);
     toTop();
-    if (request && !narrow) reveal("pa");
+    if (request && !narrow) applySide("right", { open: true }, true);
   };
   const closePatient = () => { setPatientId(null); setRequestId(null); setPages([]); fold("right"); };
   const openRequest = (id) => {

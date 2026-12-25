@@ -1,6 +1,6 @@
 {
   "name": "authcare",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "private": true,
   "description": "Embedded clinical intake and evidence-matched prior authorization workspace. Interactive demo with synthetic data.",
   "type": "module",

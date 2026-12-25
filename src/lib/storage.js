@@ -22,3 +22,12 @@ export function saveDemo(state, clock) {
 export function clearDemo() {
   try { localStorage.removeItem(KEY); } catch { /* Nothing was stored. */ }
 }
+
+/* The demo sign-in lasts as long as the browser tab, so a reload does not ask again. */
+const SESSION = "authcare-signed-in";
+export function isSignedIn() {
+  try { return sessionStorage.getItem(SESSION) === "yes"; } catch { return false; }
+}
+export function setSignedIn(on) {
+  try { if (on) sessionStorage.setItem(SESSION, "yes"); else sessionStorage.removeItem(SESSION); } catch { /* It lasts until the page closes. */ }
+}

@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 let errors;
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  /* Every test but the sign-in ones starts inside the app. */
+  if (!testInfo.title.startsWith("sign-in")) await page.addInitScript(() => sessionStorage.setItem("authcare-signed-in", "yes"));
   await page.goto("/");
 });
 test.afterEach(() => expect(errors).toEqual([]));
@@ -40,6 +42,44 @@ async function submit(page) {
   await expect(guide(page)).toContainText("Step 5 of 7");
   await pa(page).getByRole("button", { name: "Submit to payer" }).click();
   await expect(guide(page)).toContainText("Step 6 of 7");
+}
+
+const doors = (page) => page.locator("[data-door]");
+
+test("sign-in opens the doors onto the closed strips and the patients", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "Sign in to AuthCare" })).toBeVisible();
+  await expect(page.locator("[data-entry]")).toHaveAttribute("inert", "");
+  await expect(page.getByLabel("Password")).not.toBeEditable();
+  await expect(button(page, "Sign in")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const strip = await page.locator("aside").first().boundingBox();
+  await expect.poll(async () => { const b = await doors(page).first().boundingBox().catch(() => null); return b ? [Math.round(b.y), Math.round(b.width)] : null; }, { intervals: [40] }).toEqual([Math.round(strip.y), Math.round(strip.width)]);
+  await expect(doors(page)).toHaveCount(0);
+  await openMaya(page);
+  await page.reload();
+  await expect(patient(page, "Maya Alvarez")).toBeVisible();
+  await button(page, "Sign out").click();
+  await expect(button(page, "Sign in")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Sign in")).toBeVisible();
+});
+
+test("sign-in skips the doors when motion is reduced", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await button(page, "Sign in").click();
+  await expect(patient(page, "Maya Alvarez")).toBeVisible({ timeout: 400 });
+  await expect(doors(page)).toHaveCount(0);
+});
+
+for (const [width, height] of [[360, 640], [1440, 860], [740, 360]]) {
+  test(`sign-in fits ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await button(page, "Sign in").click({ trial: true });
+    expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
+    await button(page, "Sign in").click();
+    await expect(patient(page, "Maya Alvarez")).toBeInViewport();
+    await expect(doors(page)).toHaveCount(0);
+  });
 }
 
 test("the guide leads from missing lab to approval", async ({ page }) => {

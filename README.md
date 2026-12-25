@@ -10,7 +10,7 @@ AuthCare is an interactive demo of a prior authorization workspace for hospital 
 
 **[Open the live demo](https://authcare.vercel.app)**
 
-A guide bar at the top of the app leads through the story. Choose **Open Maya**, then follow the seven steps:
+A guide bar at the top of the app leads through the story. Choose **Sign in** (the demo details are already filled in) and **Open Maya**, then follow the seven steps:
 
 1. Request a new HbA1c from the outside lab.
 2. Faxes opens on the sent fax. Simulate the lab's reply there.

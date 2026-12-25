@@ -13,6 +13,8 @@ Published job descriptions shaped the scope: collecting clinical documentation, 
 
 ## What AuthCare does
 
+A demo sign-in page comes first. Its details are filled in and locked, so nobody types a real password, and it is not real access control. Signing in opens two doors that settle as the Faxes and Prior authorization strips.
+
 The patient list is the main software, and it opens with both side panels closed.
 
 - **Faxes** is the team's fax machine, so it is the same whichever patient is open. It holds what came in and what was sent, plus voicemail and email. It is grouped by importance: urgent, needs review, awaiting reply and completed. Faxes that are hard to read wait until a person checks them.

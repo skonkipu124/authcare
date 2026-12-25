@@ -22,7 +22,7 @@ import GuideBar from "./components/GuideBar.jsx";
 /* Workspace: orchestration */
 const NARROW = 960;
 
-export default function Workspace({ onReset, wasReset }) {
+export default function Workspace({ onReset, onSignOut, wasReset }) {
   const t = THEME;
   const [saved] = useState(loadDemo);
   const [s, dispatch] = useReducer(reducer, saved, (x) => (x ? x.state : initialState()));
@@ -285,7 +285,7 @@ export default function Workspace({ onReset, wasReset }) {
     <Ctx.Provider value={value}>
       <div ref={root} className="ac-root relative flex flex-col w-full overflow-hidden" style={{ ...cssVars(t), height: "100dvh", minHeight: narrow ? 0 : 560, backgroundColor: t.canvas, color: t.text, colorScheme: "light", transition: "background-color 300ms", userSelect: dragging ? "none" : "auto" }}>
         <style>{CSS}</style>
-        <TopBar width={width} narrow={narrow} onReset={onReset} />
+        <TopBar width={width} narrow={narrow} onReset={onReset} onSignOut={onSignOut} />
         {guide && <GuideBar width={width} />}
         {narrow ? <>
           <div className="relative flex-1 min-h-0 overflow-hidden">

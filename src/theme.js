@@ -101,6 +101,11 @@ html, body { margin: 0; }
 .ac-drawer { animation: acDrawer 320ms ${EASE}; }
 .ac-bench { animation: acBench 280ms ${EASE}; }
 .ac-rise { animation: acRise 260ms ${EASE}; }
+/* The doors carry the section names only where the side strips exist. The patients appear once the doors have parted. */
+.ac-door-name { display: none; }
+@media (min-width: 960px) { .ac-door-name { display: flex; } }
+[data-entry="out"] main { opacity: 0; }
+[data-entry="opening"] main { animation: acRise 420ms ${EASE} 620ms backwards; }
 @media (prefers-reduced-motion: reduce) {
   .ac-root *, .ac-root *::before, .ac-root *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }

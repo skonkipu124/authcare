@@ -45,8 +45,8 @@ function Detail({ label, id, value }) {
   const t = THEME;
   return (
     <div style={{ marginTop: 16 }}>
-      <label htmlFor={id} className="font-medium" style={{ fontSize: 12, color: t.text }}>{label}</label>
-      <input id={id} readOnly tabIndex={-1} value={value} autoComplete="off" className="block w-full" style={{ marginTop: 4, padding: "9px 12px", fontSize: 13, lineHeight: "20px", borderRadius: 6, color: t.text2, backgroundColor: t.sub, border: `1px solid ${t.border}` }} />
+      <label htmlFor={id} className="font-medium" style={{ fontSize: 14, color: t.text }}>{label}</label>
+      <input id={id} readOnly tabIndex={-1} value={value} autoComplete="off" className="block w-full" style={{ marginTop: 4, padding: "9px 12px", fontSize: 14, lineHeight: "20px", borderRadius: 6, color: t.text2, backgroundColor: t.sub, border: `1px solid ${t.border}` }} />
     </div>
   );
 }
@@ -86,7 +86,7 @@ export default function SignIn({ onOpen, onDone }) {
         <Door which="right" to={to} />
         <header className="absolute top-0 left-0 right-0 flex items-center" style={{ height: HEADER, padding: "0 16px", gap: 12, color: t.bar.text, backgroundColor: t.bar.panel, opacity: to ? 0 : 1, transition: `opacity ${FADE}ms ease` }}>
           <span className="font-bold" style={{ fontSize: 15, letterSpacing: "-.01em" }}>AuthCare</span>
-          <span className="truncate" style={{ fontSize: 12, color: t.bar.text2 }}>{HOSPITAL}</span>
+          <span className="truncate" style={{ fontSize: 14, color: t.bar.text2 }}>{HOSPITAL}</span>
         </header>
         <main className={`${to ? "overflow-hidden" : "ac-scroll"} absolute left-0 right-0 bottom-0 flex`} style={{ top: HEADER, padding: 20 }}>
           <div className="relative w-full" style={{ maxWidth: 360, margin: "auto" }}>
@@ -94,11 +94,11 @@ export default function SignIn({ onOpen, onDone }) {
           <Name which="right" to={to} />
           <form onSubmit={enter} aria-label="Sign in" className="relative" style={{ padding: "32px 28px", borderRadius: 10, opacity: to ? 0 : 1, transition: "opacity 200ms ease", backgroundColor: t.panel, border: `1px solid ${t.border}`, boxShadow: t.shadow }}>
             <h1 className="font-bold" style={{ fontSize: 20, lineHeight: "26px", letterSpacing: "-.015em" }}>Sign in to AuthCare</h1>
-            <p style={{ margin: "4px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>Prior Authorization Team</p>
+            <p style={{ margin: "4px 0 0", fontSize: 14, lineHeight: "18px", color: t.text2 }}>Prior Authorization Team</p>
             <Detail id="signin-email" label="Work email" value="specialist@fairhaven.example" />
             <Detail id="signin-password" label="Password" value="••••••••••" />
-            <div style={{ marginTop: 24 }}><Btn full kind="primary" type="submit" style={{ padding: "10px 12px", fontSize: 13 }}>Sign in</Btn></div>
-            <p style={{ margin: "12px 0 0", fontSize: 11, lineHeight: "16px", color: t.text2 }}>Demo sign-in, already filled in. No account needed, and all patients are synthetic.</p>
+            <div style={{ marginTop: 24 }}><Btn full kind="primary" type="submit" style={{ padding: "10px 12px", fontSize: 14 }}>Sign in</Btn></div>
+            <p style={{ margin: "12px 0 0", fontSize: 13, lineHeight: "18px", color: t.text2 }}>Demo sign-in, already filled in. No account needed, and all patients are synthetic.</p>
           </form>
           </div>
         </main>

@@ -3,7 +3,15 @@ import { BASE, ts } from "../lib/time.js";
 /* The prior authorization team's fax machine: everything received or sent, whichever patient is open. All synthetic. */
 export const LAB_LIMIT = 90;
 export const CORR_MAYA = "CORR-MAYA-01";
-export const PRESCRIBER = { name: "Dr. Daniel Okafor, MD", npi: "1000000004", fax: "(555) 014-2280" };
+/* Each request is signed by the provider who ordered it. */
+export const PROVIDERS = {
+  okafor: { id: "okafor", name: "Dr. Daniel Okafor, MD", short: "Dr. Okafor", dept: "Internal Medicine", npi: "1000000004", fax: "(555) 014-2280" },
+  whitfield: { id: "whitfield", name: "Dr. Lena Whitfield, MD", short: "Dr. Whitfield", dept: "Orthopedic Surgery", npi: "1000000012", fax: "(555) 014-2281" },
+  rao: { id: "rao", name: "Dr. Amit Rao, MD", short: "Dr. Rao", dept: "Gastroenterology", npi: "1000000020", fax: "(555) 014-2282" },
+};
+/* The specialists who share the work. The first one is signed in. */
+export const STAFF = ["Jamie Reed", "Chris Dalton", "Nina Flores"];
+export const ME = STAFF[0];
 
 export const TEAM = "Prior Authorization Team";
 export const TEAM_FAX = "(555) 012-4100";

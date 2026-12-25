@@ -27,7 +27,7 @@ export function Row({ title, sub, status, onClick, on }) {
   return (
     <button type="button" aria-current={on ? "true" : undefined} onClick={onClick} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "5px 12px", minHeight: 36, outlineOffset: -2, backgroundColor: on ? t.accentBg : undefined }}>
       <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3">
-        <span style={{ flex: "1 1 190px" }}><span className="block font-medium" style={{ fontSize: 12, lineHeight: "18px", color: t.text }}>{title}</span>{sub && <span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{sub}</span>}</span>
+        <span style={{ flex: "1 1 190px" }}><span className="block font-medium" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{title}</span>{sub && <span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{sub}</span>}</span>
         {status && <span className="shrink-0"><Status kind={status[0]}>{status[1]}</Status></span>}
       </span>
       <ChevronRight size={15} color={t.muted} aria-hidden="true" className="shrink-0" />
@@ -44,9 +44,9 @@ export function Section({ title, add, empty, children }) {
   const rows = React.Children.toArray(children);
   return (
     <section aria-label={title}>
-      <div className="flex items-center gap-3" style={{ minHeight: 26, marginBottom: 4 }}><h2 className="font-semibold flex-1" style={{ fontSize: 13, color: t.text }}>{title}</h2>{add}</div>
+      <div className="flex items-center gap-3" style={{ minHeight: 26, marginBottom: 4 }}><h2 className="font-semibold flex-1" style={{ fontSize: 14, color: t.text }}>{title}</h2>{add}</div>
       <div className="overflow-hidden" style={{ border: `1px solid ${t.border}`, borderRadius: 6, backgroundColor: t.panel }}>
-        {rows.length ? rows.map((row, i) => <div key={row.key} style={{ borderTop: i ? `1px solid ${t.border}` : 0 }}>{row}</div>) : <p style={{ margin: 0, padding: "12px", fontSize: 12, lineHeight: "18px", color: t.text2 }}>{empty}</p>}
+        {rows.length ? rows.map((row, i) => <div key={row.key} style={{ borderTop: i ? `1px solid ${t.border}` : 0 }}>{row}</div>) : <p style={{ margin: 0, padding: "12px", fontSize: 14, lineHeight: "20px", color: t.text2 }}>{empty}</p>}
       </div>
     </section>
   );
@@ -87,7 +87,7 @@ export function DataView({ data, name }) {
   };
   return (
     <div className="ac-fade">
-      <pre tabIndex={0} aria-label={`${name} as data`} className="ac-scroll" style={{ ...code, margin: "0 0 8px", maxHeight: 260, padding: 12, borderRadius: 6, fontSize: 11, lineHeight: "16px", color: t.text, backgroundColor: t.sub, border: `1px solid ${t.border}` }}>{text}</pre>
+      <pre tabIndex={0} aria-label={`${name} as data`} className="ac-scroll" style={{ ...code, margin: "0 0 8px", maxHeight: 260, padding: 12, borderRadius: 6, fontSize: 13, lineHeight: "18px", color: t.text, backgroundColor: t.sub, border: `1px solid ${t.border}` }}>{text}</pre>
       <Btn small icon={Copy} onClick={copy}>Copy JSON</Btn>
     </div>
   );
@@ -116,7 +116,7 @@ function Actions({ r }) {
 }
 function Note({ children }) {
   const { t } = useApp();
-  return <p style={{ margin: "8px 0 0", fontSize: 11, lineHeight: "16px", color: t.text2 }}>{children}</p>;
+  return <p style={{ margin: "8px 0 0", fontSize: 13, lineHeight: "18px", color: t.text2 }}>{children}</p>;
 }
 
 /* Any record, opened: what it says, what can be done, what it is connected to and what changed. */
@@ -137,21 +137,21 @@ export default function RecordPage({ id }) {
       <article aria-label={titleOf(r)} className="flex flex-col gap-4" style={{ maxWidth: 860, margin: "0 auto", padding: "14px 20px 20px" }}>
         <header className="flex items-start gap-4">
           <div className="flex-1 min-w-0">
-            <h1 ref={top} tabIndex={-1} className="font-bold" style={{ fontSize: 18, lineHeight: "24px", letterSpacing: "-.015em", outline: "none", overflowWrap: "anywhere" }}>{titleOf(r)}</h1>
-            <div className="flex flex-wrap items-center gap-x-4" style={{ marginTop: 2, fontSize: 12, lineHeight: "18px", color: t.text2 }}>
+            <h1 ref={top} tabIndex={-1} className="font-bold" style={{ fontSize: 20, lineHeight: "26px", letterSpacing: "-.015em", outline: "none", overflowWrap: "anywhere" }}>{titleOf(r)}</h1>
+            <div className="flex flex-wrap items-center gap-x-4" style={{ marginTop: 2, fontSize: 14, lineHeight: "20px", color: t.text2 }}>
               <span>{def.one}{r.type !== "patient" && <> for <button type="button" onClick={() => openHistory("orders")} className="ac-tap font-semibold" style={{ color: t.accent }}>{s.records[r.pid].name}</button></>}</span>
               {status && <Status kind={status[0]}>{status[1]}</Status>}
             </div>
           </div>
         </header>
         <div><Actions r={r} /></div>
-        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "minmax(96px, auto) minmax(0, 1fr)", columnGap: 20, rowGap: 4, padding: 12, borderRadius: 6, border: `1px solid ${t.border}`, fontSize: 12, lineHeight: "18px" }}>
+        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "minmax(96px, auto) minmax(0, 1fr)", columnGap: 20, rowGap: 4, padding: 12, borderRadius: 6, border: `1px solid ${t.border}`, fontSize: 14, lineHeight: "20px" }}>
           {facts.map(([k, v]) => <React.Fragment key={k}><dt style={{ color: t.text2 }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd></React.Fragment>)}
         </dl>
         {links.length > 0 && <Section title="Related records">{links.map((l) => <Row key={l.key} title={l.title} sub={l.sub} status={l.status} onClick={l.open} />)}</Section>}
-        {r.type === "med" && (r.sent || []).length > 0 && <Section title="Sent to pharmacy">{r.sent.map((d) => <p key={d} style={{ margin: 0, padding: "6px 12px", fontSize: 12, lineHeight: "18px" }}>{niceDay(d)}</p>)}</Section>}
-        {r.type === "med" && r.fills.length > 0 && <Section title="Fill history">{r.fills.map(([d, n]) => <div key={d} className="flex items-center gap-3" style={{ padding: "6px 12px", fontSize: 12, lineHeight: "18px" }}><span className="flex-1">{niceDay(d)}</span><span style={{ color: t.text2 }}>{n}-day supply</span></div>)}</Section>}
-        {changes.length > 0 && <Section title="Change history">{changes.map((e) => <div key={e.seq} className="flex flex-wrap gap-x-3" style={{ padding: "6px 12px", fontSize: 12, lineHeight: "18px" }}><span className="flex-1">{e.action}</span><span style={{ color: t.text2 }}>{niceDay(isoDay(e.at)).split(",")[0]}, {clockTime(e.at)}</span></div>)}</Section>}
+        {r.type === "med" && (r.sent || []).length > 0 && <Section title="Sent to pharmacy">{r.sent.map((d) => <p key={d} style={{ margin: 0, padding: "6px 12px", fontSize: 14, lineHeight: "20px" }}>{niceDay(d)}</p>)}</Section>}
+        {r.type === "med" && r.fills.length > 0 && <Section title="Fill history">{r.fills.map(([d, n]) => <div key={d} className="flex items-center gap-3" style={{ padding: "6px 12px", fontSize: 14, lineHeight: "20px" }}><span className="flex-1">{niceDay(d)}</span><span style={{ color: t.text2 }}>{n}-day supply</span></div>)}</Section>}
+        {changes.length > 0 && <Section title="Change history">{changes.map((e) => <div key={e.seq} className="flex flex-wrap gap-x-3" style={{ padding: "6px 12px", fontSize: 14, lineHeight: "20px" }}><span className="flex-1">{e.action}</span><span style={{ color: t.text2 }}>{niceDay(isoDay(e.at)).split(",")[0]}, {clockTime(e.at)}</span></div>)}</Section>}
         <div>
           <Btn small icon={raw ? Check : Code} aria-expanded={raw} onClick={() => setRaw(!raw)} style={{ marginBottom: raw ? 8 : 0 }}>{raw ? "Hide FHIR" : "View FHIR"}</Btn>
           {raw && <DataView data={r.type === "patient" ? patientBundle(s.records, id) : recordToFhir(r, s.records)} name={titleOf(r)} />}

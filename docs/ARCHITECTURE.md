@@ -14,6 +14,7 @@ src/
   data/requests.js     Synthetic prior authorizations, each tied to one patient and medication
   state/reducer.js     Workflow states, evidence checks and the audit log
   lib/worklist.js      Next step, deadlines, follow-ups and renewals for each request
+  lib/appeal.js        Rejected criteria, signatures waiting, enclosures and the drafted letter
   lib/records.js       Record types, links between records, validation and search
   lib/storage.js       Saves and loads the demo in this browser
   lib/fhir.js          Turns records and requests into FHIR R4 JSON
@@ -30,10 +31,15 @@ State is `{ queue, records, cases, audit }`. Changes go through the reducer in `
 
 ```
 DRAFT → MISSING_DOCS → READY_TO_SUBMIT → SUBMITTED → PENDING_PAYER → APPROVED
-                                                                   → DENIED → APPEAL
+                                                                   → DENIED → APPEAL → APPROVED
+                                                                                     → DENIED (final)
 ```
 
 The `FSM` table lists the allowed moves, and any other move is ignored. `bindBlocker` returns the reason a document cannot be used as evidence, or `null` when it can. Every state change adds a row to the audit log.
+
+A signature takes two people. `SEND_TO_SIGN` puts a request or an appeal letter in the provider's list, and `ATTEST` and `SIGN_APPEAL` are ignored without it. `RETURN` sends it back with a reason. `SEND_APPEAL` needs a signed letter and at least one record. `view` in `Workspace.jsx` switches between the specialist and `ProviderView`.
+
+`metCount` leaves out the criterion in `rejected` after a denial, so use it instead of counting criteria. `decisionDue` gives the expected decision date, and the latest logged call overrides it.
 
 ## Records
 
@@ -49,10 +55,10 @@ The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A 
 
 ## Layout
 
-At 960 px and wider, the patient area is the main software, with faxes on its left and prior authorization on its right. Each side panel has a full-height arrow bar on its inner edge (`ArrowBar` in `Sidecar.jsx`). The whole bar is the button: a click closes the panel to a strip with its counts, its name and a tall striped arrow area, and a click anywhere on the strip opens it again. Dragging the bar, or pressing the left and right arrow keys on it, resizes an open panel from 26% to 38%. A panel the app opens closes the other one: opening a patient shows prior authorization and closes faxes. `goTo` hands the work from one panel to the other, `reveal` only makes sure a panel can be seen, and `requestOfFax` finds the prior authorization a fax belongs to. A panel the user opens with its arrow bar leaves the other open, and two open panels are capped at 35% each. `patientId` is the open patient and `requestId` the request shown, always one of that patient's own. Both are `null` at the start, and `requestId` is `null` for a patient with no requests, so check `cs` before using it. `relevantRequest` picks the request to show first. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
+At 960 px and wider, the patient area is the main software, with faxes on its left and prior authorization on its right. Each side panel has a full-height arrow bar on its inner edge (`ArrowBar` in `Sidecar.jsx`). The whole bar is the button: a click closes the panel to a strip with its counts, its name and a tall striped arrow area, and a click anywhere on the strip opens it again. Dragging the bar, or pressing the left and right arrow keys on it, resizes an open panel from 26% to 38%. A panel the app opens closes the other one: opening a patient shows prior authorization and closes faxes. `goTo` hands the work from one panel to the other, `reveal` only makes sure a panel can be seen, and `goBoth` keeps both open so a reply can be compared with its criterion, and `requestOfFax` finds the prior authorization a fax belongs to. A panel the user opens with its arrow bar leaves the other open, and two open panels are capped at 35% each. `patientId` is the open patient and `requestId` the request shown, always one of that patient's own. Both are `null` at the start, and `requestId` is `null` for a patient with no requests, so check `cs` before using it. `relevantRequest` picks the request to show first. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
 
 ## Styling
 
-Text does most of the work. Body text is 12 px, secondary text 11 px (the smallest allowed outside the drawn fax pages) and page titles 18 px. Only main, demo and destructive buttons carry an icon. On touch screens, rows and buttons are at least 40 px tall and fields use 16 px text.
+Text does most of the work. Body text is 14 px, secondary text 13 px and page titles 20 px. Only step labels, tab bar labels, counts and code use 12 px. Do not go smaller, except on the drawn fax pages. Only main, demo and destructive buttons carry an icon. On touch screens, rows and buttons are at least 40 px tall and fields use 16 px text.
 
 Tailwind handles layout and spacing. Colors come from `THEME` in `theme.js` through inline styles. The app is light only and built on five colors: charcoal for headers and text, deep blue for main actions, cream for the guide and avatars, green for done and orange for needs work, plus red for urgent only. `LEVELS` in `lib/worklist.js` ties each level of work to its color, and `requestStatus` gives every list the same color and words. Status text uses a dark shade of the same hue. Always pair a status color with words or an icon. The charcoal top bar uses the `bar` tokens through `BarTheme`. The patient area is white. Faxes are tinted pale blue and prior authorization pale green: `SideTheme` swaps in the `SIDE` tokens for everything inside a side panel, so use `raised` for a white control on a tint. Inter is used throughout, except for the section names on closed panels, which use Barlow Semi Condensed. Both fonts are open source (SIL Open Font License). Keep text contrast at 4.5:1 or higher.

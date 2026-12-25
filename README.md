@@ -1,24 +1,25 @@
 # AuthCare
 
-AuthCare is an interactive demo of a prior authorization workspace for hospital prior authorization specialists. Faxes are on the left, patients in the middle and prior authorization on the right. Every medication, result, problem, allergy, encounter and insurance plan is a record you can open, edit and follow to the records it is connected to. AuthCare gathers what a payer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
+AuthCare is an interactive demo of a prior authorization workspace for hospital prior authorization specialists. Faxes are on the left, patients in the middle and prior authorization on the right. Every medication, result, problem, allergy, encounter and insurance plan is a record you can open, edit and follow to the records it is connected to. AuthCare gathers what a payer asks for, shows what is missing, and sends the provider only the question that needs clinical judgment.
 
 **All data is synthetic.** There are no real patients, no backend and no network calls. Changes are kept only in your own browser. Do not enter real patient information. AuthCare is not a medical device and must not be used for care.
 
-![AuthCare with the closed Faxes panel on the left, an open patient in the middle and prior authorization on the right](docs/screenshot.png)
+![AuthCare with a denied request open: the patient list sorted by urgency, and the criterion the payer did not accept](docs/screenshot.png)
 
 ## Try it
 
 **[Open the live demo](https://authcare.vercel.app)**
 
-A guide bar at the top of the app leads through the story. Choose **Sign in** (the demo details are already filled in) and **Open Maya**, then follow the seven steps:
+A guide bar at the top of the app leads through the story. Choose **Sign in** (the demo details are already filled in) and **Open Maya**, then follow the eight steps:
 
 1. Request a new HbA1c from the outside lab.
 2. Faxes opens on the sent fax. Simulate the lab's reply there.
-3. Attach the reply. You return to the prior authorization with the document on it.
-4. Choose the clinical rationale and sign as the provider.
-5. Submit the request.
-6. Simulate the payer, and approve or deny it.
-7. After an approval, notify the pharmacy and the patient.
+3. Compare the reply with the payer's criterion, side by side, and attach it.
+4. Send the request to Dr. Okafor.
+5. Switch to the provider view, choose the clinical rationale and sign.
+6. Back as the specialist, submit the request.
+7. Simulate the payer, and approve or deny it. A denial shows the criterion the payer turned down, and leads to an appeal letter.
+8. After an approval, notify the pharmacy and the patient.
 
 Then use it like software:
 

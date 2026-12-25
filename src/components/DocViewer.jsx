@@ -20,10 +20,10 @@ function FaxPage({ page, n, total }) {
       <text x="20" y="56" fontSize={hand ? 26 : 17} fontWeight="700" fill={t.ink}>{page.title}</text>
       <text x="20" y="73" fontSize="9" fill={t.inkSoft} style={{ fontFamily: SANS }}>SYNTHETIC DOCUMENT • ZERO PHI</text>
       <line x1="20" x2="300" y1="83" y2="83" stroke={t.ink} strokeWidth="1.2" />
-      {page.rows.map((x, i) => <line key={x[0]} x1="20" x2="300" y1={top + i * 25 + 8} y2={top + i * 25 + 8} stroke={t.paperLine} strokeWidth="0.6" />)}
+      {page.rows.map((_, i) => <line key={i} x1="20" x2="300" y1={top + i * 25 + 8} y2={top + i * 25 + 8} stroke={t.paperLine} strokeWidth="0.6" />)}
       {marked.length > 0 && <rect x="88" y={top + marked[0] * 25 - 13} width="212" height={(marked[marked.length - 1] - marked[0]) * 25 + 19} rx="1" fill={t.markBg} stroke={t.mark} strokeWidth="1.2" />}
       {page.rows.map(([k, v, hl], i) => (
-        <g key={k} transform={hand ? `rotate(${i % 2 ? 0.9 : -0.8} 20 ${top + i * 25})` : undefined}>
+        <g key={i} transform={hand ? `rotate(${i % 2 ? 0.9 : -0.8} 20 ${top + i * 25})` : undefined}>
           <text x="20" y={top + i * 25} fontSize="10" fill={t.inkSoft}>{k}</text>
           <text x="94" y={top + i * 25} fontSize={hand ? 15 : 11.5} fontWeight={hl ? 700 : 500} fill={t.ink}>{v}</text>
         </g>
@@ -31,7 +31,7 @@ function FaxPage({ page, n, total }) {
       {Array.from({ length: page.body || 0 }, (_, i) => (
         <rect key={i} x="20" y={top + page.rows.length * 25 + 8 + i * 12} width={[272, 250, 264, 190, 228][i % 5]} height="4" rx="2" fill={t.paperLine} />
       ))}
-      {page.text && <foreignObject x="20" y={top + page.rows.length * 25} width="280" height={396 - top - page.rows.length * 25}><p style={{ margin: 0, fontSize: 11, lineHeight: "16px", color: t.ink, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{page.text}</p></foreignObject>}
+      {page.text && <foreignObject x="20" y={top + page.rows.length * 25} width="280" height={396 - top - page.rows.length * 25}><p style={{ margin: 0, fontSize: page.letter ? 9.5 : 11, lineHeight: page.letter ? "13px" : "16px", color: t.ink, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{page.text}</p></foreignObject>}
       {hand && <g fill={t.ink} opacity="0.3"><ellipse cx="169" cy="150" rx="13" ry="8" transform="rotate(-18 169 150)" /><ellipse cx="190" cy="101" rx="8" ry="6" /><ellipse cx="230" cy="250" rx="30" ry="11" opacity="0.4" /></g>}
       {page.sign && <g>
         <text x="180" y="366" fontSize="17" fill={t.ink} style={{ fontFamily: '"Segoe Script", "Bradley Hand", cursive', fontStyle: "italic" }}>{page.sign}</text>
@@ -66,10 +66,10 @@ export default function DocViewer({ item, start }) {
     <div className="rounded-lg overflow-hidden flex flex-col" style={{ border: `1px solid ${t.border}`, backgroundColor: t.desk }}>
       <div className="flex items-center gap-1" style={{ padding: 8, backgroundColor: t.sub, borderBottom: `1px solid ${t.border}` }}>
         <IconBtn icon={Minus} label="Zoom out" style={tool} disabled={zoom <= 0.75} onClick={() => setZoom((z) => z - 0.25)} />
-        <span className="text-center" style={{ ...mono, fontSize: 11, width: 38, color: t.text2 }}>{Math.round(zoom * 100)}%</span>
+        <span className="text-center" style={{ ...mono, fontSize: 13, width: 42, color: t.text2 }}>{Math.round(zoom * 100)}%</span>
         <IconBtn icon={Plus} label="Zoom in" style={tool} disabled={zoom >= 2} onClick={() => setZoom((z) => z + 0.25)} />
         <IconBtn icon={RotateCw} label="Rotate 90 degrees" style={tool} onClick={() => setRot((r) => r + 90)} />
-        <span className="ml-auto" style={{ ...mono, fontSize: 11, color: t.text2, paddingRight: 4 }}>{`p.${at + 1} of ${n}`}</span>
+        <span className="ml-auto" style={{ ...mono, fontSize: 13, color: t.text2, paddingRight: 4 }}>{`p.${at + 1} of ${n}`}</span>
       </div>
       <div ref={box} className="ac-scroll" style={{ maxHeight: 380, padding: 12 }}>
         <div className="relative mx-auto" style={{ width: side ? ph : pw, height: side ? pw : ph, transition: `width 280ms ${EASE}, height 280ms ${EASE}` }}>

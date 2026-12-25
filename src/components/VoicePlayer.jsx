@@ -25,10 +25,10 @@ export default function VoicePlayer({ item, transcript }) {
         <div className="flex items-center flex-1 min-w-0" style={{ height: 24, gap: 2 }} aria-hidden="true">
           {WAVE.map((h, i) => <span key={i} className="flex-1 rounded-full" style={{ height: `${h}%`, backgroundColor: i / WAVE.length < pos / VM_LEN ? t.accent : t.strong, transition: "background-color 150ms" }} />)}
         </div>
-        <span style={{ ...clock, fontSize: 11, color: t.text2 }}>{`0:${String(sec).padStart(2, "0")} / 0:${VM_LEN}`}</span>
+        <span style={{ ...clock, fontSize: 13, color: t.text2 }}>{`0:${String(sec).padStart(2, "0")} / 0:${VM_LEN}`}</span>
       </div>
-      {transcript && <div style={{ marginTop: 12, fontSize: 12, lineHeight: "20px", color: t.text }}>
-        <div className="font-semibold" style={{ fontSize: 11, color: t.text2 }}>AI transcript. Select a phrase to jump to it.</div>
+      {transcript && <div style={{ marginTop: 12, fontSize: 14, lineHeight: "20px", color: t.text }}>
+        <div className="font-semibold" style={{ fontSize: 13, color: t.text2 }}>AI transcript. Select a phrase to jump to it.</div>
         {item.transcript.map(([words, at, key], i) => {
           const next = item.transcript[i + 1];
           const live = pos > 0 && pos >= at && (!next || pos < next[1]);

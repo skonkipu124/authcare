@@ -2,6 +2,7 @@ import { MAIN } from "../data/requests.js";
 import { REPLIES } from "../data/fixtures.js";
 import { isDone } from "../state/reducer.js";
 import { human } from "./labels.js";
+import { providerOf } from "./appeal.js";
 import { coverageOf, requestsOf } from "./records.js";
 import { addDays, clockTime, daysOld, isoDay, niceDay } from "./time.js";
 
@@ -35,22 +36,40 @@ export function appealBy(s, cs) {
 /* A payer's open question about a request that is under review. */
 export const infoRequest = (s, id) => s.queue.find((q) => q.asks === id && q.status !== "RESOLVED");
 
-/* The two people to tell once a request is approved. */
-export const followUps = (cs) => [
+/* When to expect the payer's answer, or the later date the payer gave on a call. Demo values: 7 days for a standard review and 3 for an
+   expedited one, then 30 for an appeal, or 7 for one to a Medicare drug plan. */
+export function decisionDue(s, cs) {
+  if (!["SUBMITTED", "PENDING_PAYER", "APPEAL"].includes(cs.fsm)) return null;
+  if (cs.calls.length) return cs.calls[0].next;
+  const plan = coverageOf(s.records, cs.patient);
+  const days = cs.fsm === "APPEAL" ? (!cs.service && plan && /medicare/i.test(plan.name) ? 7 : 30) : cs.priority === "expedited" ? 3 : 7;
+  return addDays(isoDay(lastAt(cs, cs.fsm === "APPEAL" ? "APPEAL" : "SUBMITTED")), days);
+}
+export const overdue = (s, cs, now) => { const due = decisionDue(s, cs); return !!due && due < isoDay(now); };
+
+/* Who to tell once a request is decided for good. */
+export const followUps = (cs) => (cs.final ? [["patient", "Tell patient about external review", "Patient told about external review"]] : [
   cs.service ? ["scheduling", "Release to scheduling", "Released to scheduling"] : ["pharmacy", "Notify pharmacy", "Pharmacy notified"],
   ["patient", "Notify patient", "Patient notified"],
-].map(([who, label, done]) => ({ who, label, done, at: cs.told[who] || null }));
+]).map(([who, label, done]) => ({ who, label, done, at: cs.told[who] || null }));
 
 export function nextStep(s, cs, now) {
   const to = (level, text) => ({ level, text });
   const act = (text) => to("work", text);
-  const days = (step) => { const n = daysOld(isoDay(lastAt(cs, step)), now); return n ? `${n} ${n === 1 ? "day" : "days"}` : "today"; };
+  const { short } = providerOf(cs);
+  const waiting = () => (overdue(s, cs, now) ? act("Call the payer") : to("wait", `Decision expected ${niceDay(decisionDue(s, cs))}`));
   switch (cs.fsm) {
     case "READY_TO_SUBMIT": return to("ready", "Submit to payer");
     case "SUBMITTED": case "PENDING_PAYER":
-      return infoRequest(s, cs.id) ? to("urgent", "Respond to payer today") : to("wait", `Submitted ${days("SUBMITTED")}${days("SUBMITTED") === "today" ? "" : " ago"}`);
-    case "DENIED": return cs.p2p === "REQUESTED" ? to("wait", "Peer-to-peer requested") : act(`Appeal by ${niceDay(appealBy(s, cs))}`);
-    case "APPEAL": return to("wait", `Appeal sent ${days("APPEAL")}${days("APPEAL") === "today" ? "" : " ago"}`);
+      return infoRequest(s, cs.id) ? to("urgent", "Respond to payer today") : waiting();
+    case "DENIED": {
+      if (cs.final) return cs.told.patient ? to("done", "Closed after appeal") : act("Tell the patient");
+      if (cs.p2p === "REQUESTED") return to("wait", "Peer-to-peer requested");
+      if (cs.appeal && cs.appeal.signed) return to("ready", "Send the appeal");
+      if (cs.appeal && cs.appeal.toSign) return to("wait", `Appeal letter with ${short}`);
+      return act(`${cs.appeal ? "Finish appeal" : "Appeal"} by ${niceDay(appealBy(s, cs))}`);
+    }
+    case "APPEAL": return waiting();
     case "APPROVED": {
       const open = followUps(cs).filter((f) => !f.at);
       const auth = authOf(cs, now);
@@ -59,7 +78,7 @@ export function nextStep(s, cs, now) {
     }
     default: {
       const c = cs.criteria.find((k) => !isDone(k));
-      if (!c || c.id === "c4") return act("Get provider signature");
+      if (!c || c.id === "c4") return cs.toSign ? to("wait", `With ${short} for signature`) : act(`${cs.returned ? "Fix and resend" : "Send"} to ${short}`);
       const reply = c.fax && REPLIES[c.fax] && s.queue.some((q) => q.id === REPLIES[c.fax].item.id);
       if (reply) return act("Attach the reply");
       return c.fax && s.queue.some((q) => q.id === c.fax) ? to("wait", "Records requested") : act(`Missing: ${c.title}`);
@@ -70,18 +89,20 @@ export function nextStep(s, cs, now) {
 /* The color and words for a request, the same wherever it is listed. */
 export function requestStatus(s, cs, now) {
   const { level } = nextStep(s, cs, now);
-  const label = level === "urgent" ? "Information requested" : cs.fsm === "MISSING_DOCS" && level === "wait" ? "Awaiting records" : renewalDue(cs, now) && followUps(cs).every((f) => f.at) ? "Renewal due" : human(cs.fsm);
+  const label = level === "urgent" ? "Information requested" : overdue(s, cs, now) ? "Decision overdue" : cs.toSign || (cs.appeal && cs.appeal.toSign) ? "Awaiting signature"
+    : cs.returned ? "Returned by provider" : cs.fsm === "DENIED" && level === "ready" ? "Appeal ready to send" : cs.final ? "Denied after appeal" : cs.fsm === "MISSING_DOCS" && level === "wait" ? "Awaiting records" : renewalDue(cs, now) && followUps(cs).every((f) => f.at) ? "Renewal due" : human(cs.fsm);
   return [levelTone(level), label];
 }
 
 /* What finishing the next step takes, in one sentence. */
 function howTo(s, cs, now) {
   const ask = infoRequest(s, cs.id);
+  const late = overdue(s, cs, now) && `A decision was expected ${niceDay(decisionDue(s, cs))}. Log the call to set a new date.`;
   switch (cs.fsm) {
     case "READY_TO_SUBMIT": return "All 4 criteria are met.";
-    case "SUBMITTED": case "PENDING_PAYER": return ask ? `The payer asked for more information. Send it by ${clockTime(ask.deadline)}.` : "Nothing to do until the payer decides.";
-    case "DENIED": return cs.p2p === "REQUESTED" ? "Record the outcome of the peer-to-peer." : `Denied: ${cs.denied}. ${cs.p2p ? "Start an appeal." : "Request a peer-to-peer or start an appeal."}`;
-    case "APPEAL": return "Nothing to do until the payer decides.";
+    case "SUBMITTED": case "PENDING_PAYER": return ask ? `The payer asked for more information. Send it by ${clockTime(ask.deadline)}.` : late || `Submitted ${niceDay(isoDay(lastAt(cs, "SUBMITTED")))}.`;
+    case "DENIED": return cs.final ? "The appeal was turned down. An independent external review is the last option." : cs.p2p === "REQUESTED" ? "Record the outcome of the peer-to-peer." : cs.appeal ? `Denied: ${cs.denied}.` : `Denied: ${cs.denied}. ${cs.p2p ? "Start an appeal." : "Request a peer-to-peer or start an appeal."}`;
+    case "APPEAL": return late || `Appeal sent ${niceDay(isoDay(lastAt(cs, "APPEAL")))}.`;
     case "APPROVED": {
       const open = followUps(cs).filter((f) => !f.at).map((f) => f.label.toLowerCase());
       if (open.length) return `Approved. To close it: ${open.join(", then ")}.`;
@@ -89,16 +110,16 @@ function howTo(s, cs, now) {
     }
     default: {
       const c = cs.criteria.find((k) => !isDone(k));
-      return !c || c.id === "c4" ? "The other 3 criteria are met." : c.why || c.rule;
+      return !c || c.id === "c4" ? (cs.returned ? `${providerOf(cs).short}: ${cs.returned.reason}` : "The other 3 criteria are met.") : c.why || c.rule;
     }
   }
 }
 
-/* Every patient's requests by level, the most pressing first. Within a level, missing documents come before approvals to close,
+/* Every patient's requests by level, the most pressing first. Within a level, an overdue decision comes first, and missing documents come before approvals to close,
    and what has a later date comes last. An expedited request goes before others of its kind. */
 export function worklist(s, now) {
-  const rank = (cs) => (["MISSING_DOCS", "DRAFT"].includes(cs.fsm) ? 0 : cs.fsm === "APPROVED" && followUps(cs).some((f) => !f.at) ? 1 : 2);
-  const due = (cs) => (cs.fsm === "DENIED" ? appealBy(s, cs) : cs.fsm === "APPROVED" ? authOf(cs, now).to : isoDay(cs.history[0][1]));
+  const rank = (cs) => (overdue(s, cs, now) ? -1 : ["MISSING_DOCS", "DRAFT"].includes(cs.fsm) ? 0 : cs.fsm === "APPROVED" && followUps(cs).some((f) => !f.at) ? 1 : 2);
+  const due = (cs) => decisionDue(s, cs) || (cs.fsm === "DENIED" ? appealBy(s, cs) : cs.fsm === "APPROVED" ? authOf(cs, now).to : isoDay(cs.history[0][1]));
   return Object.values(s.cases).filter((cs) => !s.records[cs.patient].removed)
     .map((cs) => ({ cs, ...nextStep(s, cs, now), how: howTo(s, cs, now), rank: rank(cs), due: due(cs) }))
     .sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level) || a.rank - b.rank || (b.cs.priority === "expedited") - (a.cs.priority === "expedited") || a.due.localeCompare(b.due));
@@ -113,3 +134,6 @@ export function relevantRequest(s, pid, now, level) {
 }
 /* A patient with no requests has nothing left to do, so they count as complete. */
 export const inLevel = (s, pid, now, level) => level === "all" || !!relevantRequest(s, pid, now, level) || (level === "done" && !requestsOf(s.cases, pid).length);
+/* A patient's requests that are not finished, and the one to show first whatever the guide is about. */
+export const openRequests = (s, pid, now) => requestsOf(s.cases, pid).filter((cs) => nextStep(s, cs, now).level !== "done").map((cs) => cs.id);
+export const topRequest = (s, pid, now) => (worklist(s, now).find((w) => w.cs.patient === pid) || { cs: {} }).cs.id || null;

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0
+
+- A denial shows which criterion the payer did not accept, and that criterion no longer counts as met.
+- Appeals have a workspace: choose records to enclose, add new ones, edit the drafted letter, have the provider sign it and send it.
+- Providers sign in their own view. Specialists send requests there and cannot sign. A provider can return a request with a reason.
+- Patients are sorted by urgency, and a row says when there is another open request.
+- A fax reply opens beside the criterion it answers, with both panels open.
+- Two new patients and four new requests: an infusion, a knee replacement, a CT and an MRI. Imaging and procedures start on **Direct to payer**.
+- Every request has an owner, an expected decision date and a call log. Late decisions ask for a call.
+- Text is larger: 14 px for body text and 13 px for details.
+- Demo changes saved by earlier versions are cleared.
+
 ## 1.9.0
 
 - Every patient row and prior authorization has a color bar: red for urgent, blue for ready to submit, orange for needs work, gray for waiting and green for complete. The status beside it uses the same color.

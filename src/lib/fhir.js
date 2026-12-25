@@ -1,12 +1,13 @@
 import { isoDay } from "./time.js";
-import { PRESCRIBER } from "../data/fixtures.js";
+import { providerOf } from "./appeal.js";
 import { isDone } from "../state/reducer.js";
 
 const ICD = "http://hl7.org/fhir/sid/icd-10-cm";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const CPT = "http://www.ama-assn.org/go/cpt";
+const HCPCS = "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets";
 const drugOf = (o) => {
-  if (o.cpt) return { text: o.name, coding: [{ system: CPT, code: o.cpt }] };
+  if (o.cpt) return { text: o.name, coding: [{ system: /^[A-Z]/i.test(o.cpt) ? HCPCS : CPT, code: o.cpt }] };
   const coding = [o.rxnorm && { system: RXNORM, code: o.rxnorm }, o.ndc && { system: "http://hl7.org/fhir/sid/ndc", code: o.ndc }].filter(Boolean);
   return { text: o.name, ...(coding.length && { coding }) };
 };
@@ -73,7 +74,7 @@ export function buildFhir(c, coverage, req, cs, records) {
   const claim = {
     resourceType: "Claim", status: "active", type: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/claim-type", code: "professional" }] },
     use: "preauthorization", patient: { reference: pid }, created: isoDay(cs.history[0][1]), insurer: { display: plan.name },
-    provider: { display: PRESCRIBER.name, identifier: { system: "http://hl7.org/fhir/sid/us-npi", value: PRESCRIBER.npi } },
+    provider: { display: providerOf(cs).name, identifier: { system: "http://hl7.org/fhir/sid/us-npi", value: providerOf(cs).npi } },
     priority: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/processpriority", code: cs.priority === "expedited" ? "stat" : "normal" }] },
     ...(dx && { diagnosis: [{ sequence: 1, diagnosisReference: { reference: "Condition/dx" } }] }),
     supportingInfo: info.map(([text, reference], i) => ({ sequence: i + 1, category: { text }, valueReference: { reference } })),

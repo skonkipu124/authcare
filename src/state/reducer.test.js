@@ -4,16 +4,19 @@ import { QUEUE } from "../data/fixtures.js";
 import { MAIN, REQUESTS } from "../data/requests.js";
 import { coverageOf, orderOf, problems, recordsOf, requestsOf } from "../lib/records.js";
 import { buildFhir, patientBundle } from "../lib/fhir.js";
-import { appealBy, authOf, inLevel, nextStep, relevantRequest, renewalDue, requestStatus, worklist } from "../lib/worklist.js";
+import { draftAppeal, enclosures, isRejected } from "../lib/appeal.js";
+import { appealBy, authOf, inLevel, decisionDue, nextStep, overdue, relevantRequest, renewalDue, requestStatus, worklist } from "../lib/worklist.js";
 import { guideStep } from "../lib/guide.js";
 import { PATIENTS } from "../data/patients.js";
 import { historyOf } from "../lib/history.js";
-import { bindBlocker, initialState, isDone, reducer } from "./reducer.js";
+import { bindBlocker, initialState, isDone, metCount, reducer } from "./reducer.js";
 
 const ID = MAIN;
 const run = (s, ...actions) => actions.reduce((acc, a) => reducer(acc, { at: BASE, ...a }), s);
 const LAB = [{ type: "REQUEST_LAB" }, { type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }, { type: "REPLY", id: "OUT-201" }, { type: "BIND", id: "FAX-202" }];
 const ATTEST = { type: "ATTEST", caseId: ID, rationale: REQUESTS[ID].reasons[0], note: "" };
+const SEND = { type: "SEND_TO_SIGN", caseId: ID };
+const SIGN = [SEND, ATTEST];
 const move = (to) => ({ type: "MOVE", caseId: ID, to, role: "Tech", action: "test" });
 const fhir = (s, id) => { const cs = s.cases[id]; return buildFhir(s.records[cs.patient], coverageOf(s.records, cs.patient), { ...cs, order: orderOf(s.records, cs) }, cs, s.records); };
 const item = (s, id) => s.queue.find((q) => q.id === id);
@@ -21,6 +24,20 @@ const item = (s, id) => s.queue.find((q) => q.id === id);
 describe("prior authorization workflow", () => {
   it("cannot be submitted while evidence is missing", () => {
     expect(run(initialState(), move("SUBMITTED")).cases[ID].fsm).toBe("MISSING_DOCS");
+  });
+
+  it("cannot be signed until the specialist has sent it to the provider", () => {
+    expect(run(initialState(), SEND).cases[ID].toSign).toBeNull();
+    expect(run(initialState(), ...LAB, ATTEST).cases[ID].attestation).toBeNull();
+    expect(run(initialState(), ...LAB, ...SIGN).cases[ID]).toMatchObject({ fsm: "READY_TO_SUBMIT", toSign: null });
+  });
+
+  it("can be returned by the provider with a reason, and sent again", () => {
+    const back = run(initialState(), ...LAB, SEND, { type: "RETURN", caseId: ID, reason: "Add the dose" });
+    expect(back.cases[ID]).toMatchObject({ toSign: null, returned: { reason: "Add the dose" } });
+    expect(nextStep(back, back.cases[ID], BASE)).toEqual({ level: "work", text: "Fix and resend to Dr. Okafor" });
+    expect(run(back, SEND).cases[ID].toSign).toBe(BASE);
+    expect(run(initialState(), ...LAB, SEND, { type: "RETURN", caseId: ID, reason: " " }).cases[ID].toSign).toBe(BASE);
   });
 
   it("cannot be attested before the lab is attached, or without a rationale", () => {
@@ -35,21 +52,76 @@ describe("prior authorization workflow", () => {
   });
 
   it("reaches approval through every state in order", () => {
-    const cs = run(initialState(), ...LAB, ATTEST, move("SUBMITTED"), move("PENDING_PAYER"), move("APPROVED")).cases[ID];
+    const cs = run(initialState(), ...LAB, ...SIGN, move("SUBMITTED"), move("PENDING_PAYER"), move("APPROVED")).cases[ID];
     expect(cs.history.map((h) => h[0])).toEqual(["DRAFT", "MISSING_DOCS", "READY_TO_SUBMIT", "SUBMITTED", "PENDING_PAYER", "APPROVED"]);
   });
 
-  it("only allows an appeal after a denial", () => {
-    const pending = run(initialState(), ...LAB, ATTEST, move("SUBMITTED"), move("PENDING_PAYER"));
+  it("only allows an appeal after a denial, with a signed letter and records", () => {
+    const pending = run(initialState(), ...LAB, ...SIGN, move("SUBMITTED"), move("PENDING_PAYER"));
     expect(run(pending, move("APPEAL")).cases[ID].fsm).toBe("PENDING_PAYER");
-    expect(run(pending, move("DENIED"), move("APPEAL")).cases[ID].fsm).toBe("APPEAL");
+    const on = (type, extra) => ({ type, caseId: ID, ...extra });
+    expect(run(pending, on("START_APPEAL"))).toBe(pending);
+    const denied = run(pending, move("DENIED"));
+    expect(run(denied, move("APPEAL"))).toBe(denied);
+    const draft = run(denied, on("START_APPEAL"));
+    expect(run(draft, on("SEND_APPEAL"))).toBe(draft);
+    const empty = run(draft, on("EDIT_APPEAL", { patch: { enc: [] } }));
+    expect(run(empty, on("SEND_TO_SIGN"))).toBe(empty);
+    const sent = run(draft, on("SEND_TO_SIGN"), on("SIGN_APPEAL"), on("SEND_APPEAL"));
+    expect(sent.cases[ID].fsm).toBe("APPEAL");
+    expect(sent.queue[0].pages[1].text).toBe(sent.cases[ID].appeal.letter);
+    expect(run(sent, on("EDIT_APPEAL", { patch: { letter: "Changed" } }))).toBe(sent);
+    const lost = run(sent, move("DENIED"));
+    expect(lost.cases[ID].final).toBe(true);
+    expect(run(lost, on("START_APPEAL"))).toBe(lost);
+    expect(run(sent, move("APPROVED")).cases[ID].fsm).toBe("APPROVED");
   });
 
   it("appends to the audit log without changing earlier rows", () => {
     const before = initialState();
-    const after = run(before, ...LAB, ATTEST);
+    const after = run(before, ...LAB, ...SIGN);
     expect(after.audit.slice(0, before.audit.length)).toEqual(before.audit);
     expect(after.audit.map((e) => e.seq)).toEqual(after.audit.map((_, i) => i + 1));
+  });
+});
+
+describe("denials and appeals", () => {
+  const s = initialState();
+  it("never count the rejected criterion as met", () => {
+    Object.values(s.cases).filter((c) => ["DENIED", "APPEAL"].includes(c.fsm)).forEach((c) => {
+      expect(metCount(c), c.id).toBe(3);
+      expect(c.criteria.filter((k) => isRejected(c, k)).length, c.id).toBe(1);
+    });
+  });
+  it("have a requirement to point to and an argument, for every request", () => {
+    Object.values(REQUESTS).filter((r) => r.denial).forEach((r) => expect([r.rejects, !!r.argue], r.id).toEqual([expect.stringMatching(/^c[1-3]$/), true]));
+  });
+  it("offer proof of the rejected criterion first, then what is new", () => {
+    const list = enclosures(s.records, s.cases["pa-symbicort"]);
+    expect(list[0]).toMatchObject({ title: "Fluticasone HFA 44 mcg", proves: true });
+    expect(enclosures(s.records, s.cases["pa-aimovig"]).find((r) => r.title === "Propranolol 40 mg").fresh).toBe(true);
+    const { letter } = draftAppeal(s.records, s.cases["pa-symbicort"]);
+    expect(letter).toContain("Samuel Ortiz");
+    expect(letter).toContain("Adherence to the inhaled corticosteroid was not documented");
+  });
+});
+
+describe("following up with the payer", () => {
+  const s = initialState();
+  const id = "pa-infliximab";
+  const call = (extra) => ({ type: "LOG_CALL", caseId: id, note: "In medical review", ref: "R-1", next: "2026-12-10", ...extra });
+  it("flags a decision that is late, until a call sets a new date", () => {
+    expect([decisionDue(s, s.cases[id]), overdue(s, s.cases[id], BASE)]).toEqual(["2026-12-07", true]);
+    expect(requestStatus(s, s.cases[id], BASE)).toEqual(["gap", "Decision overdue"]);
+    const n = run(s, call());
+    expect(nextStep(n, n.cases[id], BASE)).toEqual({ level: "wait", text: "Decision expected Dec 10, 2026" });
+    expect(run(s, call({ note: " " }))).toBe(s);
+    expect(run(s, call({ next: "2026-12-01" }))).toBe(s);
+  });
+  it("gives an appeal 30 days", () => expect(decisionDue(s, s.cases["pa-humira"])).toBe("2027-01-02"));
+  it("assigns only to people on the team", () => {
+    expect(run(s, { type: "SET_OWNER", caseId: id, to: "Jamie Reed" }).cases[id].owner).toBe("Jamie Reed");
+    expect(run(s, { type: "SET_OWNER", caseId: id, to: "Nobody" })).toBe(s);
   });
 });
 
@@ -99,7 +171,7 @@ describe("FHIR preview", () => {
 
 describe("patients", () => {
   it("have a history sorted newest first, including the live request", () => {
-    const s = run(initialState(), ...LAB, ATTEST);
+    const s = run(initialState(), ...LAB, ...SIGN);
     Object.values(PATIENTS).forEach((p) => {
       const days = historyOf(p, s).map((r) => r.day);
       expect(days.length, p.name).toBeGreaterThan(2);
@@ -175,7 +247,7 @@ describe("records", () => {
     const n = run(s, { type: "START_PA", id: met });
     expect(n.cases[id].criteria.map(isDone)).toEqual([true, true, true, false]);
     expect(run(n, { type: "START_PA", id: met })).toBe(n);
-    const done = run(n, { type: "ATTEST", caseId: id, rationale: "It is working", note: "" }, go("SUBMITTED"), go("PENDING_PAYER"), go("APPROVED"));
+    const done = run(n, { type: "SEND_TO_SIGN", caseId: id }, { type: "ATTEST", caseId: id, rationale: "It is working", note: "" }, go("SUBMITTED"), go("PENDING_PAYER"), go("APPROVED"));
     expect(done.cases[id].fsm).toBe("APPROVED");
   });
   it("send a refill to the pharmacy once a day, and not before the payer approves", () => {
@@ -211,11 +283,12 @@ describe("the specialist's work", () => {
     expect(levels).toEqual({
       "pa-mounjaro": "work", "pa-tretinoin": "done", "pa-repatha": "urgent", "pa-ozempic": "done", "pa-jardiance": "ready", "pa-symbicort": "work",
       "pa-nurtec": "wait", "pa-aimovig": "work", "pa-eliquis": "work", "pa-humira": "wait", "pa-mri-wrist": "ready",
+      "pa-infliximab": "work", "pa-ct-abdomen": "done", "pa-knee": "wait", "pa-mri-knee": "done",
     });
   });
   it("lists every request by priority, each with its next step", () => {
     const list = worklist(s, BASE);
-    expect(list.map((w) => w.cs.id).slice(0, 4)).toEqual(["pa-repatha", "pa-jardiance", "pa-mri-wrist", "pa-mounjaro"]);
+    expect(list.map((w) => w.cs.id).slice(0, 5)).toEqual(["pa-repatha", "pa-jardiance", "pa-mri-wrist", "pa-infliximab", "pa-mounjaro"]);
     expect(list.length).toBe(Object.keys(s.cases).length);
     expect(list.every((w) => w.text && w.how)).toBe(true);
     const n = run(s, { type: "PRIORITY", caseId: "pa-mri-wrist", to: "expedited" });
@@ -257,7 +330,7 @@ describe("the specialist's work", () => {
     const n = run(s, { type: "RENEW", caseId: id });
     expect([n.cases[id].fsm, n.cases[id].attestation]).toEqual(["MISSING_DOCS", null]);
     expect(authOf(n.cases[id], BASE)).toEqual(authOf(s.cases[id], BASE));
-    const done = run(n, { type: "ATTEST", caseId: id, rationale: n.cases[id].reasons[0], note: "" }, go(id, "SUBMITTED"), go(id, "PENDING_PAYER"), go(id, "APPROVED"));
+    const done = run(n, { type: "SEND_TO_SIGN", caseId: id }, { type: "ATTEST", caseId: id, rationale: n.cases[id].reasons[0], note: "" }, go(id, "SUBMITTED"), go(id, "PENDING_PAYER"), go(id, "APPROVED"));
     expect(authOf(done.cases[id], BASE)).toMatchObject({ number: "AUTH-DEMO-1022-R1", to: "2027-12-08" });
   });
   it("overturns a denial only after a peer-to-peer", () => {
@@ -267,7 +340,7 @@ describe("the specialist's work", () => {
     expect(run(asked, go(id, "APPROVED")).cases[id].fsm).toBe("APPROVED");
     const upheld = run(asked, { type: "P2P", caseId: id, upheld: true });
     expect(run(upheld, go(id, "APPROVED"))).toBe(upheld);
-    expect(run(upheld, go(id, "APPEAL")).cases[id].fsm).toBe("APPEAL");
+    expect(run(upheld, { type: "START_APPEAL", caseId: id }).cases[id].appeal.letter).toContain("Symbicort");
   });
   it("counts the appeal window from the denial, shorter for a Medicare drug plan", () => {
     expect(appealBy(s, s.cases["pa-symbicort"])).toBe("2027-06-02");
@@ -290,6 +363,6 @@ describe("guide", () => {
   });
   it("moves forward with the case", () => {
     const n = (...a) => guideStep(run(initialState(), ...a), ID).n;
-    expect([n(), n(...LAB.slice(0, 2)), n(...LAB.slice(0, 3)), n(...LAB), n(...LAB, ATTEST)]).toEqual([1, 2, 3, 4, 5]);
+    expect([n(), n(...LAB.slice(0, 2)), n(...LAB.slice(0, 3)), n(...LAB), n(...LAB, SEND), n(...LAB, ...SIGN)]).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

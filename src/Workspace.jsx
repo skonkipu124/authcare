@@ -5,15 +5,16 @@ import { Ctx } from "./context.js";
 import { BASE } from "./lib/time.js";
 import { MAIN } from "./data/requests.js";
 import { REPLIES } from "./data/fixtures.js";
-import { TYPES, coverageOf, orderOf, requestFor, titleOf } from "./lib/records.js";
+import { providerOf, signatures } from "./lib/appeal.js";
+import { TYPES, coverageOf, orderOf, requestFor, requestOfFax, titleOf } from "./lib/records.js";
 import { relevantRequest, worklist } from "./lib/worklist.js";
 import { patientBundle } from "./lib/fhir.js";
 import { loadDemo, saveDemo } from "./lib/storage.js";
-import { initialState, isDone, bindBlocker, reducer } from "./state/reducer.js";
+import { initialState, metCount, bindBlocker, reducer } from "./state/reducer.js";
 import FaxPanel from "./components/FaxPanel.jsx";
 import PaPanel from "./components/PaPanel.jsx";
 import PatientPanel from "./components/PatientPanel.jsx";
-import PrescriberModal from "./components/PrescriberModal.jsx";
+import ProviderView from "./components/ProviderView.jsx";
 import AuditDrawer from "./components/AuditDrawer.jsx";
 import Sidecar, { RAIL, BOTH_PCT, clampPct, Ring, RailBadge } from "./components/Sidecar.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -29,10 +30,14 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   /* Nothing is open at the start. `requestId` always belongs to the open patient. */
   const [patientId, setPatientId] = useState(null);
   const [requestId, setRequestId] = useState(null);
-  const [mode, setMode] = useState("p1");
+  /* The specialist's view or the provider's. `doctor` is whose signatures the provider view shows. */
+  const [view, setRole] = useState("specialist");
+  const [doctor, setDoctor] = useState("okafor");
+  /* How each request is sent. Scans and surgery go straight to the payer, drugs through the ePA portal, until staff choose otherwise. */
+  const [modes, setModes] = useState({});
   const [side, setSide] = useState({ left: { open: false, pct: 31 }, right: { open: false, pct: 31 } });
   const [dragging, setDragging] = useState(false);
-  const [view, setView] = useState("host");
+  const [tab, setTab] = useState("host");
   const [hostTab, setHostTab] = useState("orders");
   const [bench, setBench] = useState(null);
   /* The criteria a fax was just attached to. They stay open so the document can be seen. */
@@ -47,7 +52,6 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState({ key: null, n: 0 });
   const [toasts, setToasts] = useState([]);
-  const [modal, setModal] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [guide, setGuide] = useState(true);
   const [width, setWidth] = useState(1200);
@@ -86,6 +90,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   const pc = s.records[patientId];
   const cs = s.cases[requestId];
   const req = cs && { ...cs, order: orderOf(s.records, cs) };
+  const mode = cs ? modes[requestId] || (cs.service && !/^[A-Z]/i.test(req.order.cpt) ? "p2" : "p1") : "p1";
   const send = (a) => dispatch({ ...a, at: now() });
 
   /* A panel the app opens replaces the other one (`solo`). A panel the user opens with its arrow bar leaves the other alone,
@@ -105,7 +110,9 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   const fold = (which) => applySide(which, { open: false });
   const SIDE_OF = { queue: "left", pa: "right" };
   /* Hands over to one panel and closes the other, for steps that move the work between them. */
-  const goTo = (v) => (narrow ? setView(v) : applySide(SIDE_OF[v], { open: true }, true));
+  const goTo = (v) => (narrow ? setTab(v) : applySide(SIDE_OF[v], { open: true }, true));
+  /* Shows a fax beside the requirement it answers, so the two can be compared. */
+  const goBoth = () => { if (narrow) { setTab("queue"); return; } expand("right"); expand("left"); };
   /* Makes sure a panel can be seen. If it already is, nothing moves. */
   const reveal = (v) => { if (narrow || !sideNow.current[SIDE_OF[v]].open) goTo(v); };
 
@@ -144,6 +151,13 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   };
   /* Opens a fax that may have been added a moment ago, so it is not looked up first. */
   const goToFax = (id) => { goTo("queue"); setBench({ id, page: 1 }); };
+  const compareFax = (item) => {
+    const id = requestOfFax(s.cases, REPLIES, item);
+    if (id && id !== requestId) openPatient(s.cases[id].patient, id);
+    setBench({ id: item.id, page: 1 });
+    goBoth();
+    if (id) pulse(`c:${item.binds[0].crit}`, 380);
+  };
   const closeDoc = () => { const id = bench.id; setBench(null); pulse(`q:${id}`); };
   const toTop = () => [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
   /* Opening a patient brings up their own prior authorizations, the most relevant one first. */
@@ -168,7 +182,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   /* From a fax back to the prior authorization it belongs to. */
   const backToRequest = (id) => { openRequest(id); goTo("pa"); };
   const openHistory = (tab) => { setTerm(""); setPages([]); setHostTab(tab); setRecord(true); };
-  const showPage = (page) => { setTerm(""); setPages((l) => [...l, page]); if (narrow) setView("host"); };
+  const showPage = (page) => { setTerm(""); setPages((l) => [...l, page]); if (narrow) setTab("host"); };
   /* Any record opens in the middle. A requested order also brings up its prior authorization. */
   const openRecord = (id) => {
     const rec = s.records[id];
@@ -177,7 +191,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
     const mine = requestFor(s.cases, id);
     if (mine) { setRequestId(mine.id); if (!narrow) reveal("pa"); }
     const top = pages[pages.length - 1];
-    if (rec.pid === patientId && top && top.id === id && !top.form) { if (narrow) setView("host"); return; }
+    if (rec.pid === patientId && top && top.id === id && !top.form) { if (narrow) setTab("host"); return; }
     showPage({ id });
   };
   const openForm = (type, { id, preset } = {}) => showPage({ form: type, id, preset });
@@ -206,8 +220,8 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
     openRecord(e.id);
   };
   /* The mode banner can be scrolled out of view, so bring it back and pulse it. */
-  const changeMode = (m) => { setMode(m); reveal("pa"); pulse("c:mode", 380); };
-  const goCriterion = (id) => { setModal(false); reveal("pa"); pulse(`c:${id}`, 380); };
+  const changeMode = (m) => { setModes((x) => ({ ...x, [requestId]: m })); reveal("pa"); pulse("c:mode", 380); };
+  const goCriterion = (id) => { reveal("pa"); pulse(`c:${id}`, 380); };
 
   const sendToPa = (id) => {
     const item = s.queue.find((q) => q.id === id);
@@ -234,8 +248,7 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   });
   const simulateReply = (id) => runAi("queue", ["Receiving a fax...", "Reading the fax...", "Reply matched to your request"], 1100, () => {
     send({ type: "REPLY", id });
-    goToFax(REPLIES[id].item.id);
-    pulse("q:bench", 380);
+    compareFax(REPLIES[id].item);
   });
   const sendFax = (draft) => {
     const id = `OUT-${300 + s.queue.filter((q) => /^OUT-3/.test(q.id)).length + 1}`;
@@ -251,9 +264,12 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
       later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Received by payer" }), 1300);
     });
   };
-  const openModal = (on) => {
-    if (on && !cs) { toast(pc ? `${pc.name} has no prior authorization to review` : "Select a patient first"); return; }
-    setModal(on);
+  /* Opens on a provider who has something to sign, the open request's own provider first. */
+  const setView = (to) => {
+    const waiting = signatures(s.cases).map((x) => providerOf(x.cs).id);
+    const own = cs && providerOf(cs).id;
+    if (to === "provider") setDoctor(waiting.includes(own) ? own : waiting[0] || own || "okafor");
+    setRole(to);
   };
   const act = {
     send,
@@ -261,24 +277,29 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
     setStatus: (rec, status) => { send({ type: "SAVE", record: { ...rec, status } }); toast(`${titleOf(rec)}: ${status.toLowerCase()}`, undoTo(rec)); },
     remove: (rec) => { send({ type: "REMOVE", id: rec.id }); back(); toast(`${titleOf(rec)} removed`, () => send({ type: "RESTORE", id: rec.id })); },
     startPa: (med) => { send({ type: "START_PA", id: med.id }); setRequestId(`pa-${med.id}`); reveal("pa"); toast("Prior authorization started from chart data"); },
-    notify: (id, who) => { send({ type: "NOTIFY", caseId: id, who }); toast({ pharmacy: "Approval sent to the pharmacy", scheduling: "Released to scheduling", patient: "Patient notified by portal message" }[who]); },
+    notify: (id, who) => { send({ type: "NOTIFY", caseId: id, who }); toast({ pharmacy: "Approval sent to the pharmacy", scheduling: "Released to scheduling", patient: s.cases[id].final ? "Patient told by portal message" : "Patient notified by portal message" }[who]); },
     renew: (id) => { send({ type: "RENEW", caseId: id }); toTop(); toast("Renewal started from chart data"); },
     respond: (item) => { send({ type: "RESPOND", id: item.id }); setBench(null); backToRequest(item.asks); toast("Requested records sent to the payer"); },
     split: (id) => { send({ type: "SPLIT", id }); setBench(null); pulse(`q:${id}-A`); },
     verify: (id) => { send({ type: "VERIFY", id }); },
     resolve: (id) => { send({ type: "RESOLVE", id }); },
-    attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); setModal(false); reveal("pa"); pulse("c:c4", 200); toast("Attestation signed (demo). Ready to submit."); },
+    sendToSign: (id) => { send({ type: "SEND_TO_SIGN", caseId: id }); toast(`Sent to ${providerOf(s.cases[id]).short} for signature`); },
+    attest: (id, rationale, note) => { send({ type: "ATTEST", caseId: id, rationale, note }); toast("Signed (demo). The specialist can submit it."); },
+    signAppeal: (id) => { send({ type: "SIGN_APPEAL", caseId: id }); toast("Letter signed (demo). The specialist can send it."); },
+    returnToStaff: (id, reason) => { send({ type: "RETURN", caseId: id, reason }); toast(`Returned to ${s.cases[id].owner}`); },
+    startAppeal: (id) => { send({ type: "START_APPEAL", caseId: id }); pulse("c:appeal", 120); },
+    sendAppeal: (id) => { send({ type: "SEND_APPEAL", caseId: id }); toast("Appeal sent to the payer (simulated)"); },
   };
 
-  const open = cs ? cs.criteria.filter((c) => !isDone(c)).length : 0;
+  const open = cs ? 4 - metCount(cs) : 0;
   const fresh = s.queue.filter((q) => q.status === "NEW").length;
   const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
   const toDo = worklist(s, now()).filter((x) => !["wait", "done"].includes(x.level)).length;
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
     t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
-    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, work, setWork, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion, goToFax, backToRequest, attached, pulse,
-    sendToPa, requestLab, simulateReply, submitPa, act, setModal: openModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
+    hostTab, setHostTab, bench, setBench, record, setRecord, pages, back, openForm, openHistory, saveRecord, exportPatient, sendFax, coverage: patientId && coverageOf(s.records, patientId), term, setTerm, work, setWork, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion, goToFax, backToRequest, attached, pulse, view, setView, doctor, setDoctor, compareFax,
+    sendToPa, requestLab, simulateReply, submitPa, act, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
 
   return (
@@ -287,15 +308,15 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
         <style>{CSS}</style>
         <TopBar width={width} narrow={narrow} onReset={onReset} onSignOut={onSignOut} />
         {guide && <GuideBar width={width} />}
-        {narrow ? <>
+        {view === "provider" ? <ProviderView narrow={narrow} /> : narrow ? <>
           <div className="relative flex-1 min-h-0 overflow-hidden">
-            {view === "host" && <div className="ac-fade h-full"><PatientPanel /></div>}
-            {view === "queue" && <div className="ac-fade h-full"><FaxPanel width={width} narrow /></div>}
-            {view === "pa" && <div className="ac-fade h-full"><PaPanel width={width} narrow /></div>}
+            {tab === "host" && <div className="ac-fade h-full"><PatientPanel /></div>}
+            {tab === "queue" && <div className="ac-fade h-full"><FaxPanel width={width} narrow /></div>}
+            {tab === "pa" && <div className="ac-fade h-full"><PaPanel width={width} narrow /></div>}
           </div>
           <nav aria-label="Sections" className="grid grid-cols-3 shrink-0" style={{ backgroundColor: t.panel, borderTop: `1px solid ${t.border}` }}>
             {[["queue", "Faxes", Printer, fresh], ["host", "Patients", Users, 0], ["pa", "Prior auth", ClipboardCheck, pc ? open : toDo]].map(([k, l, Icon, n]) => (
-              <button type="button" key={k} aria-current={view === k ? "page" : undefined} onClick={() => setView(k)} className="flex flex-col items-center font-semibold" style={{ padding: "8px 4px", fontSize: 11, gap: 3, color: view === k ? t.accent : t.text2, borderTop: `2px solid ${view === k ? t.accent : "transparent"}`, outlineOffset: -3 }}>
+              <button type="button" key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className="flex flex-col items-center font-semibold" style={{ padding: "8px 4px", fontSize: 12, gap: 3, color: tab === k ? t.accent : t.text2, borderTop: `2px solid ${tab === k ? t.accent : "transparent"}`, outlineOffset: -3 }}>
                 <Icon size={17} /><span>{l}{n ? ` (${n})` : ""}</span>
               </button>
             ))}
@@ -309,10 +330,9 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
             </div>
           </div>
         )}
-        <div aria-live="polite" className="absolute left-0 right-0 flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: narrow ? 74 : 20, zIndex: 60, padding: "0 16px" }}>
-          {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 12, lineHeight: "18px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow, pointerEvents: "auto" }}>{x.text}{x.undo && <button type="button" onClick={() => { x.undo(); setToasts((l) => l.filter((y) => y.id !== x.id)); }} className="font-bold underline" style={{ marginLeft: 12, minHeight: 24, color: t.panel }}>Undo</button>}</div>)}
+        <div aria-live="polite" className="absolute left-0 right-0 flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: narrow && view === "specialist" ? 74 : 20, zIndex: 60, padding: "0 16px" }}>
+          {toasts.map((x) => <div key={x.id} className="ac-rise rounded-md font-medium" style={{ padding: "9px 16px", fontSize: 14, lineHeight: "20px", backgroundColor: t.text, color: t.panel, boxShadow: t.shadow, pointerEvents: "auto" }}>{x.text}{x.undo && <button type="button" onClick={() => { x.undo(); setToasts((l) => l.filter((y) => y.id !== x.id)); }} className="font-bold underline" style={{ marginLeft: 12, minHeight: 24, color: t.panel }}>Undo</button>}</div>)}
         </div>
-        {modal && cs && <PrescriberModal />}
         {auditOpen && <AuditDrawer />}
       </div>
     </Ctx.Provider>

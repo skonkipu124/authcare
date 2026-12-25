@@ -102,6 +102,31 @@ const LIST = [
     tests: [["TSH", "2.4 mIU/L", "2026-10-28", false]],
     notes: [["2026-10-30", OKAFOR, "TSH 2.4, within normal limits. Continue levothyroxine 75 mcg. Repeat in 12 months."]],
   },
+  {
+    id: "pt-hayes", name: "Robert Hayes", dob: "1984-11-02", sex: "Male", mrn: "MRN-003871", phone: "(555) 010-2248", plan: "Meridian Health PPO", grp: "MER-2027", allergies: [], reason: "Crohn's disease",
+    conditions: [["K50.90", "Crohn's disease"]],
+    meds: [{ name: "Azathioprine 50 mg", for: "K50.90", sig: "3 tablets once daily", qty: "90 tablets / 30 days", fills: monthly("2026-11-16", "2026-10-17", "2026-09-17", "2026-08-18") }],
+    services: [{ pa: "pa-infliximab", for: "K50.90" }, { pa: "pa-ct-abdomen", for: "K50.90" }],
+    tests: [["TB blood test (IGRA)", "Negative", "2026-11-24", false], ["C-reactive protein", "38 mg/L", "2026-11-16", true], ["Hemoglobin", "11.9 g/dL", "2026-11-16", true]],
+    notes: [
+      ["2026-11-27", OKAFOR, "CT shows active inflammation of the terminal ileum. Still symptomatic after three months of azathioprine. TB screening negative. Ordering infliximab infusions.", "Dr. Rao"],
+      ["2026-11-17", OKAFOR, "Abdominal pain and weight loss of 4 kg in six weeks. C-reactive protein 38 mg/L. Ordering CT to look for active disease.", "Dr. Rao"],
+    ],
+  },
+  {
+    id: "pt-carter", name: "Denise Carter", dob: "1957-06-08", sex: "Female", mrn: "MRN-005019", phone: "(555) 010-2249", plan: "Meridian Medicare Advantage", grp: "MER-MA-27", allergies: [["Codeine", "Nausea", "Mild"]], reason: "Knee osteoarthritis",
+    conditions: [["M17.11", "Osteoarthritis of the right knee"], ["I10", "Hypertension"]],
+    meds: [
+      { name: "Meloxicam 15 mg", for: "M17.11", sig: "1 tablet once daily with food", qty: "30 tablets / 30 days", fills: monthly("2026-11-20", "2026-10-21", "2026-09-21") },
+      { name: "Amlodipine 5 mg", for: "I10", sig: "1 tablet once daily", qty: "30 tablets / 30 days", fills: monthly("2026-11-20") },
+    ],
+    services: [{ pa: "pa-knee", for: "M17.11" }, { pa: "pa-mri-knee", for: "M17.11" }],
+    tests: [["X-ray, right knee", "Severe joint space narrowing", "2026-10-06", true], ["Hemoglobin", "13.4 g/dL", "2026-12-03", false]],
+    notes: [
+      ["2026-12-04", OKAFOR, "Pain limits walking to one block. Twelve weeks of physical therapy (Sep 8 to Dec 1), daily meloxicam and one steroid injection without lasting relief. Discussed total knee replacement.", "Dr. Whitfield"],
+      ["2026-10-08", OKAFOR, "Right knee pain and locking. X-ray shows severe narrowing. Ordering MRI to check the meniscus before planning treatment.", "Dr. Whitfield"],
+    ],
+  },
 ];
 
 export const PATIENTS = Object.fromEntries(LIST.map((p) => [p.id, p]));

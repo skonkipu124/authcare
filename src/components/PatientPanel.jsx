@@ -4,7 +4,7 @@ import { useApp } from "../context.js";
 import { ageOn, monthOf, niceDay } from "../lib/time.js";
 import { HISTORY_KINDS, historyOf } from "../lib/history.js";
 import { TYPES, coverageOf, findRecords, orderOf, recordsOf, titleOf } from "../lib/records.js";
-import { WORK_FILTERS, authOf, inLevel, nextStep, relevantRequest, renewalDue, requestStatus } from "../lib/worklist.js";
+import { WORK_FILTERS, authOf, inLevel, nextStep, openRequests, relevantRequest, renewalDue, requestStatus, topRequest, worklist } from "../lib/worklist.js";
 import { tone } from "../lib/labels.js";
 import RecordForm from "./RecordForm.jsx";
 import RecordPage, { AddBtn, RecordRow, Row, Section, statusOf } from "./RecordPage.jsx";
@@ -21,7 +21,7 @@ function requestNews(req, cs, now) {
       ? { kind: "gap", icon: AlertTriangle, title: "is due for renewal.", text: `The approval ends ${niceDay(authOf(cs, now).to)}.` }
       : { kind: "ok", icon: CheckCircle2, title: "is approved.", text: `Valid through ${niceDay(authOf(cs, now).to)}.` };
     case "SUBMITTED": case "PENDING_PAYER": return { kind: "info", icon: Send, title: "is pending payer review.", text: "Submitted, awaiting determination." };
-    case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: "Peer-to-peer or appeal available." };
+    case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: cs.final ? "The appeal was turned down." : cs.appeal ? "An appeal is being prepared." : `The payer did not accept ${cs.criteria.find((c) => c.id === cs.rejected).title}.` };
     case "READY_TO_SUBMIT": return { kind: "info", icon: Send, title: "is ready to submit.", text: "All payer criteria are met." };
     case "APPEAL": return { kind: "info", icon: Send, title: "is being appealed.", text: "Awaiting redetermination." };
     default: return { kind: "gap", icon: AlertTriangle, title: cs.renewal ? "is being renewed." : "needs prior authorization.", text: (!cs.renewal && req.trigger) || "Supporting documentation is needed." };
@@ -34,7 +34,7 @@ function Overview() {
   const news = cs && requestNews(req, cs, now());
   const plan = coverageOf(s.records, pc.id);
   return <>
-    {news && <button type="button" onClick={() => openRequest(requestId)} className="flex gap-3 text-left w-full" style={{ borderRadius: 6, padding: "8px 12px", fontSize: 12, lineHeight: "18px", color: t.text, backgroundColor: tone(t, news.kind).backgroundColor }}>
+    {news && <button type="button" onClick={() => openRequest(requestId)} className="flex gap-3 text-left w-full" style={{ borderRadius: 6, padding: "8px 12px", fontSize: 14, lineHeight: "20px", color: t.text, backgroundColor: tone(t, news.kind).backgroundColor }}>
       <news.icon size={18} color={tone(t, news.kind).color} aria-hidden="true" className="shrink-0" style={{ marginTop: 1 }} />
       <span className="flex-1"><b className="font-semibold">{req.order.brief} {news.title}</b> {news.text}</span>
       <ChevronRight size={15} className="shrink-0" aria-hidden="true" style={{ marginTop: 3 }} />
@@ -49,7 +49,7 @@ function Overview() {
 
 function FilterChip({ on, onClick, mark, children }) {
   const { t } = useApp();
-  return <button type="button" aria-pressed={on} onClick={onClick} className="ac-press rounded-full font-medium inline-flex items-center gap-2" style={{ fontSize: 11, lineHeight: "16px", padding: "5px 12px", color: on ? t.accentInk : t.text2, backgroundColor: on ? t.accent : t.panel, border: `1px solid ${on ? t.accent : t.border}` }}>{mark && <span aria-hidden="true" className="shrink-0" style={{ width: 5, height: 12, borderRadius: 3, backgroundColor: t.edge[mark], boxShadow: on ? "0 0 0 1px #FFFFFF" : undefined }} />}{children}</button>;
+  return <button type="button" aria-pressed={on} onClick={onClick} className="ac-press rounded-full font-medium inline-flex items-center gap-2" style={{ fontSize: 13, lineHeight: "18px", padding: "5px 12px", color: on ? t.accentInk : t.text2, backgroundColor: on ? t.accent : t.panel, border: `1px solid ${on ? t.accent : t.border}` }}>{mark && <span aria-hidden="true" className="shrink-0" style={{ width: 5, height: 12, borderRadius: 3, backgroundColor: t.edge[mark], boxShadow: on ? "0 0 0 1px #FFFFFF" : undefined }} />}{children}</button>;
 }
 
 const KIND_NAME = { visit: "Encounter", test: "Result", med: "Medication", service: "Order", doc: "Fax", pa: "Prior auth" };
@@ -70,17 +70,17 @@ function Timeline() {
         const month = monthOf(r.day);
         return (
           <li key={`${r.kind}${r.i}`}>
-            {(!i || monthOf(rows[i - 1].day) !== month) && <h2 className="font-semibold" style={{ fontSize: 12, margin: i ? "20px 0 4px" : "0 0 4px", color: t.text }}>{month}</h2>}
-            <button type="button" onClick={() => open(r.open)} className="ac-row w-full flex gap-3 text-left" style={{ margin: "0 -8px", width: "calc(100% + 16px)", padding: "4px 8px", borderRadius: 6, fontSize: 12, lineHeight: "18px" }}>
-              <span className="shrink-0" style={{ width: 68, fontSize: 11, color: t.text2 }}>{KIND_NAME[r.kind]}</span>
+            {(!i || monthOf(rows[i - 1].day) !== month) && <h2 className="font-semibold" style={{ fontSize: 14, margin: i ? "20px 0 4px" : "0 0 4px", color: t.text }}>{month}</h2>}
+            <button type="button" onClick={() => open(r.open)} className="ac-row w-full flex gap-3 text-left" style={{ margin: "0 -8px", width: "calc(100% + 16px)", padding: "4px 8px", borderRadius: 6, fontSize: 14, lineHeight: "20px" }}>
+              <span className="shrink-0" style={{ width: 68, fontSize: 13, color: t.text2 }}>{KIND_NAME[r.kind]}</span>
               <span className="flex-1 min-w-0"><span className="block font-medium">{r.title}</span>{r.detail && <span className="block" style={{ color: t.text2 }}>{r.detail}</span>}</span>
-              <span className="shrink-0" style={{ fontSize: 11, color: t.text2 }}>{niceDay(r.day).split(",")[0]}</span>
+              <span className="shrink-0" style={{ fontSize: 13, color: t.text2 }}>{niceDay(r.day).split(",")[0]}</span>
               <ChevronRight size={15} color={t.muted} aria-hidden="true" className="shrink-0" style={{ marginTop: 3 }} />
             </button>
           </li>
         );
       })}
-      {!rows.length && <li style={{ fontSize: 12, color: t.text2 }}>No history on file.</li>}
+      {!rows.length && <li style={{ fontSize: 14, color: t.text2 }}>No history on file.</li>}
     </ol>
   </>;
 }
@@ -99,14 +99,14 @@ function Record() {
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "14px 20px 20px" }}>
         <section aria-label="Patient" className="flex flex-wrap items-start gap-4">
           <div className="min-w-0" style={{ flex: "1 1 230px" }}>
-            <h1 className="font-bold" style={{ fontSize: 18, lineHeight: "24px", letterSpacing: "-.015em" }}><button type="button" onClick={() => openRecord(pc.id)} className="text-left font-bold" title="Open demographics">{pc.name}</button></h1>
-            <p style={{ margin: "2px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>{ageOn(pc.dob, now())} {pc.sex[0]}, DOB {niceDay(pc.dob)}, <span className="whitespace-nowrap">{pc.mrn}</span>{plan && <>, {plan.name}</>}</p>
+            <h1 className="font-bold" style={{ fontSize: 20, lineHeight: "26px", letterSpacing: "-.015em" }}><button type="button" onClick={() => openRecord(pc.id)} className="text-left font-bold" title="Open demographics">{pc.name}</button></h1>
+            <p style={{ margin: "2px 0 0", fontSize: 14, lineHeight: "20px", color: t.text2 }}>{ageOn(pc.dob, now())} {pc.sex[0]}, DOB {niceDay(pc.dob)}, <span className="whitespace-nowrap">{pc.mrn}</span>{plan && <>, {plan.name}</>}</p>
           </div>
           <div className="flex gap-2"><Btn small onClick={() => openForm("patient", { id: pc.id })}>Edit</Btn><Btn small onClick={exportPatient}>Export FHIR</Btn></div>
         </section>
         <div className="ac-tabs flex" role="tablist" aria-label="Patient record" style={{ margin: "8px 0 14px", gap: 18, borderBottom: `1px solid ${t.border}` }}>
           {TABS.map(([k, l]) => (
-            <button type="button" role="tab" key={k} aria-selected={hostTab === k} onClick={() => setHostTab(k)} className="font-semibold whitespace-nowrap shrink-0" style={{ padding: "7px 0", fontSize: 12, color: hostTab === k ? t.accent : t.text2, borderBottom: `2px solid ${hostTab === k ? t.accent : "transparent"}`, transition: "color 180ms, border-color 180ms", outlineOffset: -2 }}>{l}</button>
+            <button type="button" role="tab" key={k} aria-selected={hostTab === k} onClick={() => setHostTab(k)} className="font-semibold whitespace-nowrap shrink-0" style={{ padding: "7px 0", fontSize: 14, color: hostTab === k ? t.accent : t.text2, borderBottom: `2px solid ${hostTab === k ? t.accent : "transparent"}`, transition: "color 180ms, border-color 180ms", outlineOffset: -2 }}>{l}</button>
           ))}
         </div>
         <div className="flex flex-col gap-4">
@@ -121,8 +121,8 @@ function Record() {
 function Fact({ label, value, onClick }) {
   const { t } = useApp();
   return (
-    <button type="button" onClick={onClick} className="ac-row flex items-center gap-2 text-left" style={{ padding: "5px 12px", minHeight: 32, border: 0, backgroundColor: t.panel, fontSize: 12, lineHeight: "18px" }}>
-      <span className="shrink-0" style={{ width: 92, fontSize: 11, color: t.text2 }}>{label}</span><span className="flex-1 min-w-0 font-medium" style={{ color: t.text }}>{value}</span>
+    <button type="button" onClick={onClick} className="ac-row flex items-center gap-2 text-left" style={{ padding: "5px 12px", minHeight: 32, border: 0, backgroundColor: t.panel, fontSize: 14, lineHeight: "20px" }}>
+      <span className="shrink-0" style={{ width: 92, fontSize: 13, color: t.text2 }}>{label}</span><span className="flex-1 min-w-0 font-medium" style={{ color: t.text }}>{value}</span>
       <ChevronRight size={15} color={t.muted} aria-hidden="true" className="shrink-0" />
     </button>
   );
@@ -162,7 +162,15 @@ function PatientList() {
   const people = Object.values(s.records).filter((r) => r.type === "patient");
   const inGroup = (p, g) => inLevel(s, p.id, at, g);
   /* The open patient stays listed after a step moves the request to another group. */
-  const list = people.filter((r) => (r.id === patientId || q || inGroup(r, work)) && (!q || [r.name, r.mrn, r.reason, r.dob, niceDay(r.dob)].join(" ").toLowerCase().includes(q)));
+  /* Most pressing first. The order holds while a patient is open, so a row does not move away mid-task. */
+  const order = useRef([]);
+  if (!patientId || !order.current.length) {
+    const place = Object.fromEntries(worklist(s, at).map((w, i) => [w.cs.id, i]));
+    const rank = (p) => { const id = relevantRequest(s, p.id, at, work) || topRequest(s, p.id, at); return id ? place[id] : 999; };
+    order.current = [...people].sort((a, b) => rank(a) - rank(b)).map((p) => p.id);
+  }
+  const spot = (p) => (order.current.includes(p.id) ? order.current.indexOf(p.id) : -1);
+  const list = people.sort((a, b) => spot(a) - spot(b)).filter((r) => (r.id === patientId || q || inGroup(r, work)) && (!q || [r.name, r.mrn, r.reason, r.dob, niceDay(r.dob)].join(" ").toLowerCase().includes(q)));
   const hits = findRecords(s.records, term);
   /* The row above may have just collapsed, so bring the opened one back into view. */
   useEffect(() => {
@@ -176,7 +184,7 @@ function PatientList() {
     <div ref={box} className="ac-scroll ac-fade flex-1">
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "14px 0 20px" }}>
         <div className="flex items-center gap-3" style={{ padding: "0 20px 8px" }}>
-          <h1 className="font-bold" style={{ fontSize: 18, lineHeight: "24px", letterSpacing: "-.015em" }}>Patients</h1><span className="flex-1" style={{ fontSize: 12, color: t.text2 }}>{list.length}</span>
+          <h1 className="font-bold" style={{ fontSize: 20, lineHeight: "26px", letterSpacing: "-.015em" }}>Patients</h1><span className="flex-1" style={{ fontSize: 14, color: t.text2 }}>{list.length}</span>
           <Btn small onClick={() => openForm("patient")}>New patient</Btn>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Show patients" style={{ padding: "0 20px 10px" }}>
@@ -187,15 +195,16 @@ function PatientList() {
             const open = p.id === patientId;
             const main = s.cases[open && requestId ? requestId : relevantRequest(s, p.id, at, work) || relevantRequest(s, p.id, at)];
             const [kind, label] = main ? requestStatus(s, main, at) : ["ok", "No open requests"];
+            const more = main ? openRequests(s, p.id, at).filter((id) => id !== main.id).length : 0;
             return (
               <li key={p.id} data-open={open || undefined} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: open ? t.sub : undefined }}>
                 <button type="button" aria-expanded={open} onClick={() => (open ? closePatient() : openPatient(p.id, main ? main.id : null))} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "7px 20px", outlineOffset: -2 }}>
                   <LevelBar kind={kind} />
                   <span className="flex-1 min-w-0">
-                    <span className="block font-semibold" style={{ fontSize: 13, lineHeight: "18px", color: t.text }}>{p.name}</span>
-                    <span className="block" style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>{ageOn(p.dob, now())} {p.sex[0]}, DOB {niceDay(p.dob)}, <span className="whitespace-nowrap">{p.mrn}</span>{p.reason && <><br />{p.reason}</>}</span>
+                    <span className="block font-semibold" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{p.name}</span>
+                    <span className="block" style={{ fontSize: 14, lineHeight: "20px", color: t.text2 }}>{ageOn(p.dob, now())} {p.sex[0]}, DOB {niceDay(p.dob)}, <span className="whitespace-nowrap">{p.mrn}</span>{p.reason && <><br />{p.reason}</>}</span>
                   </span>
-                  <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={kind}>{label}</Status>{main && <span className="block" style={{ fontSize: 11, lineHeight: "16px", color: t.text2 }}>{orderOf(s.records, main).short}<br />{nextStep(s, main, at).text}</span>}</span>
+                  <span className="shrink-0 text-right" style={{ maxWidth: "46%" }}><Status kind={kind}>{label}</Status>{main && <span className="block" style={{ fontSize: 13, lineHeight: "18px", color: t.text2 }}>{orderOf(s.records, main).short}<br />{nextStep(s, main, at).text}{more > 0 && <span className="block font-medium" style={{ color: t.text }}>{more} more open request{more > 1 ? "s" : ""}</span>}</span>}</span>
                   <ChevronDown size={16} color={t.muted} aria-hidden="true" className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
                 </button>
                 {open && <Glance p={p} />}
@@ -204,7 +213,7 @@ function PatientList() {
           })}
         </ul>
         {hits.length > 0 && <div style={{ padding: "20px 20px 0" }}><Section title={`Chart results (${hits.length})`}>{hits.slice(0, 12).map((r) => <Row key={r.id} title={r.type === "test" ? `${r.name} ${r.value}` : titleOf(r)} sub={`${TYPES[r.type].one}, ${s.records[r.pid].name}`} status={statusOf(r, s, at)} onClick={() => openRecord(r.id)} />)}</Section></div>}
-        {!list.length && !hits.length && <p className="text-center" style={{ margin: 0, padding: "40px 16px", fontSize: 12, color: t.text2 }}>{q ? "No matches. Search by name, MRN, medication, result or problem." : "No patients here right now."}</p>}
+        {!list.length && !hits.length && <p className="text-center" style={{ margin: 0, padding: "40px 16px", fontSize: 14, color: t.text2 }}>{q ? "No matches. Search by name, MRN, medication, result or problem." : "No patients here right now."}</p>}
       </div>
     </div>
   );

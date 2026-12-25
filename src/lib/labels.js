@@ -5,7 +5,7 @@ export const bar = (t, name) => ({ borderLeft: `3px solid ${name ? t.edge[name] 
 /* Plain names for the codes used in state, the FHIR data and the audit log. */
 const LABEL = {
   MEDICAL_RECORDS: "Medical records", PAYER_REQUEST: "Payer request", DETERMINATION: "Payer determination", NOTICE: "Approval notice", PA_CORRESPONDENCE: "Prior authorization", PATIENT_CALL: "Patient call", PROMOTIONAL_SPAM: "Advertising",
-  AUTO_FILLED: "Met", ATTESTED: "Signed", MISSING_DOC: "Not met", NEEDS_CLINICAL_ATTESTATION: "Signature needed", ATTACHED_TO_PA: "Attached to prior authorization", FAILED_FAX: "Failed",
+  AUTO_FILLED: "Met", ATTESTED: "Signed", MISSING_DOC: "Not met", NEEDS_CLINICAL_ATTESTATION: "Signature needed", REJECTED: "Not accepted", ATTACHED_TO_PA: "Attached to prior authorization", FAILED_FAX: "Failed",
   WAITING_ON_CLINIC: "Awaiting reply", RESOLVED: "Complete", IN_PROGRESS: "In review", CLAIMED: "Assigned to you", UNCLAIMED: "Unassigned",
   MISSING_DOCS: "Documentation needed", READY_TO_SUBMIT: "Ready to submit", PENDING_PAYER: "Pending payer review", APPEAL: "In appeal", ON_FILE: "On file",
 };
@@ -19,5 +19,5 @@ export const tone = (t, name) => ({
 export const STEPS = ["DRAFT", "MISSING_DOCS", "READY_TO_SUBMIT", "SUBMITTED", "PENDING_PAYER", "DECISION"];
 export const STEP_LABEL = { DRAFT: "Draft", MISSING_DOCS: "Docs needed", READY_TO_SUBMIT: "Ready", SUBMITTED: "Submitted", PENDING_PAYER: "Pending", APPROVED: "Approved", DENIED: "Denied", APPEAL: "Appeal", DECISION: "Decision" };
 /* How each step reads in a patient's history. */
-export const STEP_NEWS = { DRAFT: "Prior authorization started", MISSING_DOCS: "Prior authorization needs documentation", READY_TO_SUBMIT: "Prior authorization ready to submit", SUBMITTED: "Prior authorization submitted", PENDING_PAYER: "Prior authorization pending with payer", APPROVED: "Prior authorization approved", DENIED: "Prior authorization denied", APPEAL: "Appeal started" };
+export const STEP_NEWS = { DRAFT: "Prior authorization started", MISSING_DOCS: "Prior authorization needs documentation", READY_TO_SUBMIT: "Prior authorization ready to submit", SUBMITTED: "Prior authorization submitted", PENDING_PAYER: "Prior authorization pending with payer", APPROVED: "Prior authorization approved", DENIED: "Prior authorization denied", APPEAL: "Appeal sent" };
 export const ROLE = { "System OCR": "System", "FHIR Adapter": "System", Tech: "PA specialist", Prescriber: "Provider" };

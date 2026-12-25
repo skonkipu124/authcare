@@ -20,7 +20,7 @@ export const TYPES = {
   },
   service: {
     one: "Order", many: "Orders", fields: [
-      { k: "name", label: "Imaging or procedure", required: true, hint: "For example, MRI right wrist without contrast" }, { k: "code", label: "CPT code", required: true, hint: "Five digits, such as 73221" },
+      { k: "name", label: "Imaging, procedure or infusion", required: true, hint: "For example, MRI right wrist without contrast" }, { k: "code", label: "CPT or HCPCS code", required: true, hint: "Such as 73221 or J1745" },
       { k: "reason", label: "Indication", kind: "condition" }, { k: "written", label: "Date ordered", kind: "date", past: true }, { k: "site", label: "Performing location" },
       { k: "status", label: "Status", kind: "select", options: ["Active", "Completed", "Canceled"], required: true }],
   },
@@ -73,7 +73,7 @@ export function seedRecords(patients, requests) {
       put("service", p.id, brief, { name: brief, code: cpt, site, written, reason: recordId("condition", p.id, o.for), status: "Active" });
     });
     p.tests.forEach(([name, value, date, out]) => put("test", p.id, `${name} ${date}`, { name, value, date, flag: out ? "Abnormal" : "Normal", source: "Chart" }));
-    p.notes.forEach(([date, name, note]) => put("visit", p.id, date, { name, date, who: "Dr. Okafor", note }));
+    p.notes.forEach(([date, name, note, who]) => put("visit", p.id, date, { name, date, who: who || "Dr. Okafor", note }));
   });
   return out;
 }
@@ -86,12 +86,14 @@ export const coverageOf = (records, pid) => recordsOf(records, pid, "coverage")[
 export const testsNamed = (records, pid, name) => recordsOf(records, pid, "test").filter((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase());
 export const requestFor = (cases, medId) => Object.values(cases).find((c) => c.med === medId);
 export const requestsOf = (cases, pid) => Object.values(cases).filter((c) => c.patient === pid);
+/* Procedures use CPT codes. Drugs given in the hospital, such as infusions, use HCPCS codes that start with a letter. */
+export const codeName = (code) => `${/^[A-Z]/i.test(code) ? "HCPCS" : "CPT"} ${code}`;
 /* `med` on a request is the id of the ordered record: a medication, or an imaging or procedure order.
    The order is always read from that record, so an edit there reaches the request. */
 export const canRequest = (r) => r.type === "med" || r.type === "service";
 export const orderOf = (records, req) => {
   const m = records[req.med];
-  if (m.type === "service") return { brief: m.name, name: m.name, short: req.short, sig: `CPT ${m.code}${m.site ? `, ${m.site}` : ""}`, qty: "1", qtyValue: 1, cpt: m.code, written: m.written };
+  if (m.type === "service") return { brief: m.name, name: m.name, short: req.short, sig: `${codeName(m.code)}${m.site ? `, ${m.site}` : ""}`, qty: "1", qtyValue: 1, cpt: m.code, written: m.written };
   return { brief: m.name, name: m.fullName || m.name, short: req.short, sig: m.sig, qty: m.qty, qtyValue: parseFloat(m.qty) || 1, ndc: m.ndc, rxnorm: m.rxnorm, written: m.written };
 };
 /* The prior authorization a fax belongs to: the one that asked for it, or the one it can prove. */
@@ -106,7 +108,7 @@ export function detailOf(r, now) {
   switch (r.type) {
     case "patient": return `${ageOn(r.dob, now)} ${r.sex[0]}, DOB ${niceDay(r.dob)}, ${r.mrn}`;
     case "med": return r.sig;
-    case "service": return `CPT ${r.code}`;
+    case "service": return codeName(r.code);
     case "test": return `${r.value}, ${niceDay(r.date)}`;
     case "condition": return r.code;
     case "allergy": return r.reaction || "Reaction not documented";
@@ -127,7 +129,7 @@ export function problems(type, draft, now) {
     else if (f.past && age < 0) out[f.k] = "This date is in the future";
   });
   if (type === "condition" && draft.code && !out.code && !/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/i.test(draft.code.trim())) out.code = "Use the format E11.65";
-  if (type === "service" && draft.code && !/^\d{4}[0-9A-Z]$/i.test(draft.code.trim())) out.code = "Use five characters, such as 73221";
+  if (type === "service" && draft.code && !/^[A-Z0-9]\d{3}[0-9A-Z]$/i.test(draft.code.trim())) out.code = "Use five characters, such as 73221 or J1745";
   return out;
 }
 export const blankRecord = (type, now) => Object.fromEntries(TYPES[type].fields.map((f) => [f.k, f.required && f.options ? f.options[0] : f.kind === "date" && f.k !== "dob" ? isoDay(now) : ""]));

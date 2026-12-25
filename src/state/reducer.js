@@ -1,8 +1,9 @@
 import { ts, daysOld, isoDay, niceDay } from "../lib/time.js";
-import { LAB_LIMIT, CORR_MAYA, LAB, PHARMACY, SENDER, F, QUEUE, REPLIES } from "../data/fixtures.js";
+import { LAB_LIMIT, CORR_MAYA, LAB, ME, PHARMACY, SENDER, STAFF, F, QUEUE, REPLIES } from "../data/fixtures.js";
 import { PATIENTS } from "../data/patients.js";
 import { MAIN, REQUESTS, TERM, docEv, newRequest, renewalQuestion } from "../data/requests.js";
-import { TYPES, canRequest, orderOf, problems, recordId, recordsOf, requestFor, seedRecords } from "../lib/records.js";
+import { TYPES, canRequest, orderOf, problems, recordId, recordsOf, requestFor, seedRecords, titleOf } from "../lib/records.js";
+import { draftAppeal, isRejected, providerOf } from "../lib/appeal.js";
 import { appealBy, authOf, followUps } from "../lib/worklist.js";
 
 const SIGNATURE_NEEDED = "NEEDS_CLINICAL_ATTESTATION";
@@ -11,8 +12,12 @@ const SIGNATURE = { id: "c4", title: "Provider attestation", rule: "Completed by
 const STEP_LOG = {
   DRAFT: ["System OCR", "Prior authorization started"], MISSING_DOCS: ["FHIR Adapter", "Payer criteria checked"], READY_TO_SUBMIT: ["Prescriber", "Attestation signed"],
   SUBMITTED: ["Tech", "Submitted to payer"], PENDING_PAYER: ["FHIR Adapter", "Received by payer"], APPROVED: ["FHIR Adapter", "Payer determination received"],
-  DENIED: ["FHIR Adapter", "Payer determination received"], APPEAL: ["Tech", "Appeal started"],
+  DENIED: ["FHIR Adapter", "Payer determination received"], APPEAL: ["Tech", "Appeal sent to payer"],
 };
+
+/* What a request holds before anything has happened to it. `rejected` is the requirement a denial points to, `calls` are the notes of
+   calls to the payer, and `final` marks a denial that was upheld on appeal. */
+const OPEN = { denied: null, rejected: null, appeal: null, final: false, docs: {}, attestation: null, authNo: null, p2p: null, priority: "standard", told: {}, toSign: null, returned: null, calls: [] };
 
 /* The newest record that fits a requirement, and why it falls short if it does. */
 function prove(records, req, link, now) {
@@ -49,8 +54,8 @@ function openRequest(r, records) {
   const approvedAt = (history.find(([step]) => step === "APPROVED") || [])[1];
   delete req.order;
   delete req.steps;
-  return {
-    ...req, fsm, history, denied: fsm === "DENIED" || fsm === "APPEAL" ? r.denial : null, docs: {}, authNo: approvedAt ? r.ref : null, p2p: null, priority: "standard",
+  const cs = {
+    ...req, ...OPEN, fsm, owner: STAFF[r.owner || 0], toSign: r.toSign ? ts(r.toSign) : null, history, ...(["DENIED", "APPEAL"].includes(fsm) && { denied: r.denial, rejected: r.rejects }), authNo: approvedAt ? r.ref : null,
     told: approvedAt ? { [service ? "scheduling" : "pharmacy"]: approvedAt, patient: approvedAt } : {},
     attestation: r.signed ? { rationale: r.signed, note: "", at: signedAt } : null,
     criteria: [
@@ -58,6 +63,7 @@ function openRequest(r, records) {
       { ...SIGNATURE, status: r.signed ? "ATTESTED" : SIGNATURE_NEEDED },
     ],
   };
+  return fsm === "APPEAL" ? { ...cs, appeal: { ...draftAppeal(records, cs), signed: last, sentAt: last } } : cs;
 }
 
 export function initialState() {
@@ -81,9 +87,11 @@ export function initialState() {
 /* PA finite state machine + reducer */
 const FSM = {
   DRAFT: ["MISSING_DOCS"], MISSING_DOCS: ["READY_TO_SUBMIT"], READY_TO_SUBMIT: ["SUBMITTED", "MISSING_DOCS"], SUBMITTED: ["PENDING_PAYER"],
-  PENDING_PAYER: ["APPROVED", "DENIED"], DENIED: ["APPEAL", "APPROVED"], APPROVED: ["DRAFT"], APPEAL: ["APPROVED"],
+  PENDING_PAYER: ["APPROVED", "DENIED"], DENIED: ["APPEAL", "APPROVED"], APPROVED: ["DRAFT"], APPEAL: ["APPROVED", "DENIED"],
 };
 export const isDone = (c) => c.status === "AUTO_FILLED" || c.status === "ATTESTED";
+/* Requirements that count as met. A payer's rejection takes one away. */
+export const metCount = (cs) => cs.criteria.filter((c) => isDone(c) && !isRejected(cs, c)).length;
 const packetOpen = (cs) => cs.fsm === "DRAFT" || cs.fsm === "MISSING_DOCS" || cs.fsm === "READY_TO_SUBMIT";
 export const fieldOf = (item, k) => (item.fields.find((f) => f.k === k) || {}).v || "";
 export const isHuman = (role) => role === "Tech" || role === "Prescriber";
@@ -115,7 +123,7 @@ function fileDecision(s, caseId, at) {
   const plan = recordsOf(s.records, cs.patient, "coverage")[0];
   const auth = ok && authOf(cs, at);
   const rows = [["Member", who], ["Request", drug], ["Decision", ok ? "APPROVED" : "DENIED", true],
-    ...(ok ? [["Auth no.", auth.number], ["Valid", `${auth.from} to ${auth.to}`]] : [["Reason", cs.denied], ["Appeal by", appealBy(s, cs)]])];
+    ...(ok ? [["Auth no.", auth.number], ["Valid", `${auth.from} to ${auth.to}`]] : cs.final ? [["Reason", `Appeal upheld the denial: ${cs.denied}`], ["Next option", "Independent external review"]] : [["Criterion", cs.criteria.find((c) => c.id === cs.rejected).title], ["Reason", cs.denied], ["Appeal by", appealBy(s, cs)]])];
   const id = nextId(s, "DET");
   const letter = {
     id, dir: "INBOUND", channel: "FAX", cat: "DETERMINATION", status: "ATTACHED_TO_PA", conf: 0.98, at, who, request: caseId, title: `${ok ? "Approval" : "Denial"} letter: ${cs.short}`,
@@ -138,6 +146,7 @@ function syncRequests(s, pid, at) {
       const was = cs.criteria[i].status;
       if (c.status !== was) n = log(n, at, "FHIR Adapter", `${c.status === "AUTO_FILLED" ? "Criterion met" : "Criterion no longer met"}: ${c.title}`, cs.id, was, c.status);
     });
+    if (cs.toSign && !criteria.slice(0, 3).every(isDone)) n = log(patchCase(n, cs.id, { toSign: null }), at, "FHIR Adapter", "Withdrawn from the provider, a criterion is no longer met", cs.id, "SENT FOR SIGNATURE", "MISSING_DOCS");
     if (cs.fsm === "READY_TO_SUBMIT" && !criteria.slice(0, 3).every(isDone)) {
       n = patchCase(n, cs.id, { attestation: null, criteria: criteria.map((c) => (c.id === "c4" ? { ...c, status: SIGNATURE_NEEDED } : c)) });
       n = transition(n, cs.id, "MISSING_DOCS", "FHIR Adapter", "Supporting record changed, new attestation needed", at);
@@ -295,7 +304,7 @@ export function reducer(s, a) {
       const id = `pa-${med.id}`;
       const { needs, ...req } = newRequest({ id, pid: med.pid, med, n: count });
       const cs = {
-        ...req, fsm: "DRAFT", history: [["DRAFT", at]], denied: null, docs: {}, attestation: null, authNo: null, p2p: null, priority: "standard", told: {},
+        ...req, ...OPEN, fsm: "DRAFT", history: [["DRAFT", at]], owner: ME,
         criteria: [...needs.map((n, i) => check(s.records, req, { ...n, id: `c${i + 1}` }, at)), { ...SIGNATURE, status: SIGNATURE_NEEDED }],
       };
       const n = log({ ...s, cases: { ...s.cases, [id]: cs } }, at, "Tech", "Prior authorization started", id, "—", "DRAFT");
@@ -307,10 +316,62 @@ export function reducer(s, a) {
         pages: [{ title: "Fax message", from: SENDER, rows: [["To", a.to], ["Fax", a.number], ...(a.patient ? [["Patient", a.patient]] : []), ["Subject", a.subject, true]], text: a.message }],
         fields: [F("requested", a.subject), F("message", a.message)],
       }, ...s.queue] }, at, "Tech", "Fax sent", a.id, "—", "SENDING");
+    /* The specialist sends, the provider signs or returns. Nothing is signed that was not sent. */
+    case "SEND_TO_SIGN": {
+      const cs = s.cases[a.caseId];
+      const who = providerOf(cs).short;
+      const sent = (patch) => log(patchCase(s, a.caseId, patch), at, "Tech", `Sent to ${who} for signature`, a.caseId, "PREPARED", "SENT FOR SIGNATURE");
+      if (cs.appeal) {
+        const { toSign, signed, enc, letter } = cs.appeal;
+        return cs.fsm !== "DENIED" || toSign || signed || !enc.length || !letter.trim() ? s : sent({ appeal: { ...cs.appeal, toSign: at, returned: null } });
+      }
+      return cs.fsm !== "MISSING_DOCS" || cs.toSign || !cs.criteria.slice(0, 3).every(isDone) ? s : sent({ toSign: at, returned: null });
+    }
+    case "RETURN": {
+      const cs = s.cases[a.caseId];
+      const reason = (a.reason || "").trim();
+      if (!reason || !(cs.toSign || (cs.appeal && cs.appeal.toSign))) return s;
+      const returned = { reason, at };
+      return log(patchCase(s, a.caseId, cs.toSign ? { toSign: null, returned } : { appeal: { ...cs.appeal, toSign: null, returned } }), at, "Prescriber", `Returned without signing: ${reason}`, a.caseId, "SENT FOR SIGNATURE", "RETURNED");
+    }
+    case "START_APPEAL": {
+      const cs = s.cases[a.caseId];
+      if (cs.fsm !== "DENIED" || cs.final || cs.appeal || cs.p2p === "REQUESTED") return s;
+      return log(patchCase(s, a.caseId, { appeal: draftAppeal(s.records, cs) }), at, "Tech", "Appeal letter started", a.caseId, "DENIED", "DENIED");
+    }
+    case "EDIT_APPEAL": {
+      const { appeal } = s.cases[a.caseId];
+      return !appeal || appeal.toSign || appeal.signed ? s : patchCase(s, a.caseId, { appeal: { ...appeal, ...a.patch } });
+    }
+    case "SIGN_APPEAL": {
+      const { appeal } = s.cases[a.caseId];
+      if (!appeal || !appeal.toSign) return s;
+      return log(patchCase(s, a.caseId, { appeal: { ...appeal, toSign: null, signed: at } }), at, "Prescriber", "Appeal letter signed", a.caseId, "SENT FOR SIGNATURE", "SIGNED");
+    }
+    case "SEND_APPEAL": {
+      const cs = s.cases[a.caseId];
+      if (cs.fsm !== "DENIED" || !cs.appeal || !cs.appeal.signed) return s;
+      const p = s.records[cs.patient];
+      const plan = recordsOf(s.records, p.id, "coverage")[0];
+      const fax = outFax(nextId(s, "OUT"), at, p.name, `Appeal letter: ${cs.short}`, [["To", plan ? plan.name : "Payer"], ["Patient", p.name], ["Request", orderOf(s.records, cs).brief], ...cs.appeal.enc.filter((id) => s.records[id]).map((id) => ["Enclosed", titleOf(s.records[id]), true])], { cat: "PA_CORRESPONDENCE", request: cs.id });
+      fax.pages.push({ title: "Appeal Letter", from: SENDER, rows: [], text: cs.appeal.letter, letter: true });
+      return addFax(transition(patchCase(s, a.caseId, { appeal: { ...cs.appeal, sentAt: at }, calls: [] }), a.caseId, "APPEAL", "Tech", "Appeal sent to payer", at), fax);
+    }
+    case "SET_OWNER": {
+      const cs = s.cases[a.caseId];
+      return cs.owner === a.to || !STAFF.includes(a.to) ? s : log(patchCase(s, a.caseId, { owner: a.to }), at, "Tech", `Assigned to ${a.to}`, a.caseId, cs.owner, a.to);
+    }
+    case "LOG_CALL": {
+      const cs = s.cases[a.caseId];
+      const note = (a.note || "").trim();
+      if (!note || !["SUBMITTED", "PENDING_PAYER", "APPEAL"].includes(cs.fsm) || !a.next || a.next < isoDay(at)) return s;
+      return log(patchCase(s, a.caseId, { calls: [{ at, by: ME, note, ref: (a.ref || "").trim(), next: a.next }, ...cs.calls] }), at, "Tech", `Payer called: ${note}`, a.caseId, cs.fsm, cs.fsm);
+    }
     case "ATTEST": {
       const cs = s.cases[a.caseId];
-      if (cs.fsm !== "MISSING_DOCS" || !cs.criteria.slice(0, 3).every(isDone) || !a.rationale) return s;
+      if (cs.fsm !== "MISSING_DOCS" || !cs.toSign || !cs.criteria.slice(0, 3).every(isDone) || !a.rationale) return s;
       let n = patchCase(s, a.caseId, {
+        toSign: null,
         attestation: { rationale: a.rationale, note: a.note, at },
         criteria: cs.criteria.map((c) => (c.id === "c4" ? { ...c, status: "ATTESTED" } : c)),
       });
@@ -319,16 +380,16 @@ export function reducer(s, a) {
     }
     case "MOVE": {
       const cs = s.cases[a.caseId];
-      /* A denial is only overturned by a peer-to-peer or an appeal, and only RENEW reopens an approval. */
-      if (a.to === "DRAFT" || (cs.fsm === "DENIED" && a.to === "APPROVED" && cs.p2p !== "REQUESTED")) return s;
+      /* A denial is only overturned by a peer-to-peer or an appeal, only SEND_APPEAL sends one, and only RENEW reopens an approval. */
+      if (a.to === "DRAFT" || a.to === "APPEAL" || (cs.fsm === "DENIED" && a.to === "APPROVED" && cs.p2p !== "REQUESTED")) return s;
       const n = transition(s, a.caseId, a.to, a.role, a.action, at);
       if (n === s) return s;
-      if (a.to === "DENIED") return fileDecision(patchCase(n, a.caseId, { denied: cs.denial || "Insufficient documentation", p2p: null }), a.caseId, at);
-      return a.to === "APPROVED" ? fileDecision(patchCase(n, a.caseId, { authNo: cs.ref, told: {}, p2p: null }), a.caseId, at) : n;
+      if (a.to === "DENIED") return fileDecision(patchCase(n, a.caseId, { p2p: null, told: {}, calls: [], ...(cs.fsm === "APPEAL" ? { final: true } : { denied: cs.denial, rejected: cs.rejects, appeal: null, final: false }) }), a.caseId, at);
+      return a.to === "APPROVED" ? fileDecision(patchCase(n, a.caseId, { authNo: cs.ref, told: {}, p2p: null, calls: [] }), a.caseId, at) : n;
     }
     case "P2P": {
       const cs = s.cases[a.caseId];
-      if (cs.fsm !== "DENIED" || cs.p2p === (a.upheld ? "UPHELD" : "REQUESTED") || (a.upheld && cs.p2p !== "REQUESTED")) return s;
+      if (cs.fsm !== "DENIED" || cs.final || cs.appeal || cs.p2p === (a.upheld ? "UPHELD" : "REQUESTED") || (a.upheld && cs.p2p !== "REQUESTED")) return s;
       const to = a.upheld ? "UPHELD" : "REQUESTED";
       return log(patchCase(s, a.caseId, { p2p: to }), at, a.upheld ? "FHIR Adapter" : "Tech", a.upheld ? "Denial upheld after peer-to-peer" : "Peer-to-peer review requested", a.caseId, "DENIED", "DENIED");
     }
@@ -349,20 +410,20 @@ export function reducer(s, a) {
     case "NOTIFY": {
       const cs = s.cases[a.caseId];
       const step = followUps(cs).find((f) => f.who === a.who);
-      if (cs.fsm !== "APPROVED" || !step || step.at) return s;
+      if ((cs.fsm !== "APPROVED" && !cs.final) || !step || step.at) return s;
       const p = s.records[cs.patient];
-      const auth = authOf(cs, at);
+      const auth = !cs.final && authOf(cs, at);
       const drug = orderOf(s.records, cs).brief;
       const to = { pharmacy: p.pharmacy || PHARMACY, scheduling: "Outpatient scheduling", patient: p.name }[a.who];
       const portal = a.who === "patient" && { channel: "PORTAL" };
-      const fax = outFax(nextId(s, "OUT"), at, p.name, `${step.done}: ${cs.short}`, [["To", to], ["Patient", p.name], ["Approved", drug, true], ["Auth no.", auth.number], ["Valid", `${niceDay(auth.from)} to ${niceDay(auth.to)}`]], { request: cs.id, ...portal });
-      return log(addFax(patchCase(s, a.caseId, { told: { ...cs.told, [a.who]: at } }), fax), at, "Tech", step.done, a.caseId, "APPROVED", "APPROVED");
+      const fax = outFax(nextId(s, "OUT"), at, p.name, `${step.done}: ${cs.short}`, [["To", to], ["Patient", p.name], ...(cs.final ? [["Denied", drug, true], ["Next option", "You can ask for an independent external review"]] : [["Approved", drug, true], ["Auth no.", auth.number], ["Valid", `${niceDay(auth.from)} to ${niceDay(auth.to)}`]])], { request: cs.id, ...portal });
+      return log(addFax(patchCase(s, a.caseId, { told: { ...cs.told, [a.who]: at } }), fax), at, "Tech", step.done, a.caseId, cs.fsm, cs.fsm);
     }
     case "RENEW": {
       const cs = s.cases[a.caseId];
       if (cs.fsm !== "APPROVED" || cs.service) return s;
       let n = patchCase(s, a.caseId, {
-        renewal: true, attestation: null, docs: {}, denied: null, priority: "standard", ref: `${cs.ref.replace(/-R\d+$/, "")}-R${(Number((/-R(\d+)$/.exec(cs.ref) || [])[1]) || 0) + 1}`,
+        renewal: true, attestation: null, docs: {}, denied: null, rejected: null, appeal: null, final: false, calls: [], priority: "standard", ref: `${cs.ref.replace(/-R\d+$/, "")}-R${(Number((/-R(\d+)$/.exec(cs.ref) || [])[1]) || 0) + 1}`,
         ...renewalQuestion(cs.short), criteria: cs.criteria.map((c) => (c.link ? check(s.records, cs, c, at) : { ...c, status: SIGNATURE_NEEDED })),
       });
       n = transition(n, a.caseId, "DRAFT", "Tech", "Renewal started", at);

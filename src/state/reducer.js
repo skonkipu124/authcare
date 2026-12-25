@@ -1,43 +1,43 @@
 import { ts, daysOld } from "../lib/time.js";
-import { LAB_LIMIT, CORR_MAYA, PRESCRIBER, CASES, hostEv, docEv, F, QUEUE, LAB_REPLY, RATIONALES } from "../data/fixtures.js";
+import { LAB_LIMIT, CORR_MAYA, PRESCRIBER, F, QUEUE, LAB_REPLY } from "../data/fixtures.js";
+import { PATIENTS } from "../data/patients.js";
+import { MAIN, REQUESTS, docEv } from "../data/requests.js";
 
-const CRITERIA = (c, over) => [
-  { id: "c1", title: "Type 2 diabetes diagnosis", rule: "Listed in the patient's active conditions (E11.65)", status: "AUTO_FILLED", ev: [hostEv("Conditions list", "problems", "condition")] },
-  { id: "c2", title: "Tried metformin first", rule: "At least 90 days of metformin 1000 mg", status: "AUTO_FILLED", ev: [hostEv("Refill history, 120 days", "fills", "metformin")] },
-  { id: "c3", title: "Recent HbA1c test", rule: `Taken in the last ${LAB_LIMIT} days`, status: "AUTO_FILLED", ev: [hostEv(`Lab result, ${c.lab.value}%`, "labs", "a1c")], lab: c.lab, ...over },
-  { id: "c4", title: "Prescriber's reason and signature", rule: "Only the prescriber can decide this. It is never filled in automatically.", status: "NEEDS_CLINICAL_ATTESTATION", ev: [] },
-];
+const SIGNATURE = { id: "c4", title: "Prescriber's reason and signature", rule: "Only the prescriber can decide this. It is never filled in automatically.", ev: [] };
+/* Who did each step, and how the activity log words it. */
+const STEP_LOG = {
+  DRAFT: ["System OCR", "Prior authorization started"], MISSING_DOCS: ["FHIR Adapter", "Insurer's requirements checked"], READY_TO_SUBMIT: ["Prescriber", "Reason signed"],
+  SUBMITTED: ["Tech", "Submitted to insurer"], PENDING_PAYER: ["FHIR Adapter", "Insurer received it"], APPROVED: ["FHIR Adapter", "Insurer's decision received"],
+  DENIED: ["FHIR Adapter", "Insurer's decision received"], APPEAL: ["Tech", "Appeal started"],
+};
+
+function openRequest(r) {
+  const history = r.steps.map(([step, at]) => [step, ts(at)]);
+  const fsm = history[history.length - 1][0];
+  const signedAt = (history.find(([step]) => step === "READY_TO_SUBMIT") || [])[1];
+  return {
+    fsm, history, denial: fsm === "DENIED" || fsm === "APPEAL" ? r.denial : null,
+    attestation: r.signed ? { rationale: r.signed, note: "", at: signedAt } : null,
+    criteria: [
+      ...r.needs.map(({ missing, ...n }, i) => ({ ...n, id: `c${i + 1}`, status: missing ? "MISSING_DOC" : "AUTO_FILLED" })),
+      { ...SIGNATURE, status: r.signed ? "ATTESTED" : "NEEDS_CLINICAL_ATTESTATION" },
+    ],
+  };
+}
 
 export function initialState() {
-  const m = CASES["case-resolved"];
-  const done = CRITERIA(m);
-  done[3] = { ...done[3], status: "ATTESTED" };
-  const ev = (d, role, action, entity, from, to) => ({ at: ts(d), role, action, entity, from, to });
+  const requests = Object.values(REQUESTS);
+  const log = requests.flatMap((r) => r.steps.map(([to, at], i) => ({ at: ts(at), role: STEP_LOG[to][0], action: STEP_LOG[to][1], entity: r.id, from: i ? r.steps[i - 1][0] : "—", to })));
+  const fax = (at, role, action, entity, from, to) => ({ at: ts(at), role, action, entity, from, to });
   return {
     queue: QUEUE,
-    cases: {
-      "case-glp1": {
-        fsm: "MISSING_DOCS", criteria: CRITERIA(CASES["case-glp1"], { status: "MISSING_DOC" }), attestation: null, denial: null,
-        history: [["DRAFT", ts("2026-12-08T09:13")], ["MISSING_DOCS", ts("2026-12-08T09:14")]],
-      },
-      "case-resolved": {
-        fsm: "APPROVED", criteria: done, denial: null,
-        attestation: { rationale: RATIONALES[0], note: "", at: ts("2026-12-01T10:22") },
-        history: [["DRAFT", ts("2026-11-30T14:02")], ["MISSING_DOCS", ts("2026-11-30T14:03")], ["READY_TO_SUBMIT", ts("2026-12-01T10:22")], ["SUBMITTED", ts("2026-12-01T10:25")], ["PENDING_PAYER", ts("2026-12-01T10:26")], ["APPROVED", ts("2026-12-03T16:48")]],
-      },
-    },
+    cases: Object.fromEntries(requests.map((r) => [r.id, openRequest(r)])),
     audit: [
-      ev("2026-11-30T14:02", "System OCR", "Prior authorization started", "case-resolved", "—", "DRAFT"),
-      ev("2026-11-30T14:03", "FHIR Adapter", "Insurer's requirements checked", "case-resolved", "DRAFT", "MISSING_DOCS"),
-      ev("2026-12-01T10:22", "Prescriber", "Reason signed", "case-resolved", "MISSING_DOCS", "READY_TO_SUBMIT"),
-      ev("2026-12-01T10:25", "Tech", "Submitted to insurer", "case-resolved", "READY_TO_SUBMIT", "SUBMITTED"),
-      ev("2026-12-01T10:26", "FHIR Adapter", "Insurer received it", "case-resolved", "SUBMITTED", "PENDING_PAYER"),
-      ev("2026-12-03T16:48", "FHIR Adapter", "Insurer's decision received", "case-resolved", "PENDING_PAYER", "APPROVED"),
-      ev("2026-12-07T15:41", "Tech", "Fax sent", "FAX-104", "QUEUED", "DELIVERED"),
-      ev("2026-12-08T07:52", "System OCR", "Reply matched to the request", "FAX-105", "NEW", "ATTACHED_TO_PA"),
-      ev("2026-12-08T09:13", "System OCR", "Prior authorization started", "case-glp1", "—", "DRAFT"),
-      ev("2026-12-08T09:14", "FHIR Adapter", "2 of 4 requirements met from the chart", "case-glp1", "DRAFT", "MISSING_DOCS"),
-    ].map((e, i) => ({ ...e, seq: i + 1 })),
+      ...log,
+      fax("2026-12-07T15:41", "Tech", "Fax sent", "FAX-104", "QUEUED", "DELIVERED"),
+      fax("2026-12-07T16:12", "Tech", "Fax sent", "FAX-108", "QUEUED", "DELIVERED"),
+      fax("2026-12-08T07:52", "System OCR", "Reply matched to the request", "FAX-105", "NEW", "ATTACHED_TO_PA"),
+    ].sort((a, b) => a.at - b.at).map((e, i) => ({ ...e, seq: i + 1 })),
   };
 }
 
@@ -65,10 +65,10 @@ function transition(s, caseId, to, role, action, at) {
 /* Why an item cannot be bound to the PA packet, or null when it can. */
 export function bindBlocker(s, item, now) {
   if (!item.binds) return "This item is not needed for the prior authorization";
-  if (!packetOpen(s.cases["case-glp1"])) return "This request was already submitted";
+  if (!packetOpen(s.cases[MAIN])) return "This request was already submitted";
   if (item.status === "ATTACHED_TO_PA") return "Already added";
   if (item.hitl && !item.verified) return "Check this fax and mark it verified first";
-  const p = CASES["case-glp1"];
+  const p = PATIENTS[REQUESTS[MAIN].patient];
   if (fieldOf(item, "patientName").trim().toLowerCase() !== p.name.toLowerCase()) return "Patient name does not match this patient";
   const dob = item.fields.find((f) => f.k === "dob");
   if (dob && dob.v.trim() !== p.dob) return "Date of birth does not match this patient";
@@ -111,9 +111,9 @@ export function reducer(s, a) {
         child(1, "Medication and lab history", "PA_CORRESPONDENCE", ["patientName", "dob", "4548-4 / HbA1c"]),
       ];
       const remap = (e) => (e.type === "doc" && e.id === item.id ? { ...e, id: kids[e.page - 1].id, page: 1, label: e.label.replace("page 2", "page 1") } : e);
-      const cs = s.cases["case-glp1"];
+      const cs = s.cases[MAIN];
       let n = { ...s, queue: s.queue.flatMap((q) => (q.id === item.id ? kids : [q])) };
-      n = patchCase(n, "case-glp1", { criteria: cs.criteria.map((c) => ({ ...c, ev: c.ev.map(remap) })) });
+      n = patchCase(n, MAIN, { criteria: cs.criteria.map((c) => ({ ...c, ev: c.ev.map(remap) })) });
       return log(n, at, "Tech", "Split into 2 documents", item.id, "1 × 2-page bundle", kids.map((k) => k.id).join(" + "));
     }
     case "REQUEST_LAB": {
@@ -133,7 +133,7 @@ export function reducer(s, a) {
       return log({ ...patchItem(s, a.id, { status: "RESOLVED" }), queue: [{ ...LAB_REPLY, at }, ...patchItem(s, a.id, { status: "RESOLVED" }).queue] }, at, "System OCR", "Clinic reply matched to the request", "FAX-202", "—", "NEW");
     case "BIND": {
       if (!item || bindBlocker(s, item, at)) return s;
-      const cid = "case-glp1";
+      const cid = MAIN;
       const criteria = s.cases[cid].criteria.map((c) => {
         const b = item.binds.find((x) => x.crit === c.id);
         if (!b) return c;
@@ -160,7 +160,7 @@ export function reducer(s, a) {
     }
     case "MOVE": {
       const n = transition(s, a.caseId, a.to, a.role, a.action, at);
-      return n !== s && a.to === "DENIED" ? patchCase(n, a.caseId, { denial: "The highest metformin dose tried was not documented" }) : n;
+      return n !== s && a.to === "DENIED" ? patchCase(n, a.caseId, { denial: REQUESTS[a.caseId].denial }) : n;
     }
     default:
       return s;

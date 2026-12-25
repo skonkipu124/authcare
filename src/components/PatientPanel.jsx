@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, FlaskConical, Pill, Plus, Printer, Send, Stethoscope,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, FlaskConical, History, Pill, Plus, Printer, Send, Stethoscope,
 } from "lucide-react";
 import { useApp } from "../context.js";
 import { clockTime, daysOld, monthOf, niceDay } from "../lib/time.js";
 import { LAB_LIMIT } from "../data/fixtures.js";
-import { PATIENTS, initials, lastVisit } from "../data/patients.js";
+import { PATIENTS, initials } from "../data/patients.js";
+import { MAIN, REQUESTS, relevantRequest } from "../data/requests.js";
 import { HISTORY_KINDS, historyOf } from "../lib/history.js";
 import { bar, human, tone, FSM_TONE } from "../lib/labels.js";
 import { Btn, SearchBox, Status, Tile } from "./ui.jsx";
@@ -62,32 +63,34 @@ function OpenList({ title, rows }) {
   );
 }
 
+/* A medication as people read it. Requested ones take their name and status from the request. */
+function describeMed(m, cases) {
+  if (!m.pa) return { ...m, tag: "Active", kind: "ok" };
+  const { order } = REQUESTS[m.pa];
+  const { fsm } = cases[m.pa];
+  return { ...m, ...order, name: order.brief, fullName: order.name, tag: human(fsm), kind: FSM_TONE[fsm] };
+}
+
 function Overview() {
-  const { pc, cs } = useApp();
-  if (!cs) {
-    return <>
-      <OpenList title="Medications" rows={pc.meds.map(([name, sig, last]) => ({ name, sub: sig, tag: "Active", kind: "ok", rows: [["Directions", sig], ["Last refill", niceDay(last)]] }))} />
-      <Card card="latest" title="Latest test results">{pc.labs.map(([n, v, d]) => <Line key={n}><span>{n}</span><span><b>{v}</b>, {niceDay(d)}</span></Line>)}</Card>
-    </>;
-  }
-  const approved = cs.fsm === "APPROVED";
-  const lab = cs.criteria[2].lab;
-  const faxed = lab.date !== pc.lab.date;
-  const awaiting = pc.id === "case-glp1" && !faxed;
+  const { t, s, pc, cs, requestId } = useApp();
+  const live = pc.lab && cs && cs.criteria[2].lab ? cs.criteria[2].lab : pc.lab;
+  const faxed = live && live.date !== pc.lab.date;
+  const awaiting = requestId === MAIN && !faxed;
   return <>
-    <OpenList title="Medications" rows={[
-      { name: pc.order.brief, sub: pc.order.sig, tag: approved ? "Approved" : "Needs approval", kind: approved ? "ok" : "gap", rows: [["Full name", pc.order.name], ["Directions", pc.order.sig], ["Quantity", pc.order.qty], ["Prescribed", niceDay(pc.order.written)], ["Drug code", pc.order.ndc && `NDC ${pc.order.ndc}`]] },
-      { name: "Metformin 1000 mg", sub: "1 tablet twice daily with food", tag: "Active", kind: "ok", rows: [["Directions", "Take 1 tablet twice daily with food"], ["Quantity", "60 tablets / 30 days"], ["Last refill", niceDay(pc.fills[0][0])]] },
-    ]} />
-    <OpenList title="Tests" rows={[{ name: "HbA1c", sub: `Last result ${lab.value}% on ${niceDay(lab.date)}`, tag: awaiting ? "Waiting for result" : faxed ? "Result received" : "Complete", kind: awaiting ? "gap" : "ok", rows: [["What it is", "Average blood sugar over 3 months"], ["Last result", `${lab.value}% on ${niceDay(lab.date)}`], ["Source", faxed ? "Clinic fax" : "Patient's chart"]] }]} />
+    <OpenList title="Medications" rows={pc.meds.map((x) => describeMed(x, s.cases)).map((m) => ({
+      name: m.name, sub: m.sig, tag: m.tag, kind: m.kind,
+      rows: [["Full name", m.fullName], ["Directions", m.sig], ["Quantity", m.qty], ["Prescribed", m.written && niceDay(m.written)], ["Last refill", m.fills && niceDay(m.fills[0][0])], ["Drug code", m.ndc && `NDC ${m.ndc}`]],
+    }))} />
+    {pc.lab && <OpenList title="Tests" rows={[{ name: "HbA1c", sub: `Last result ${live.value}% on ${niceDay(live.date)}`, tag: awaiting ? "Waiting for result" : faxed ? "Result received" : "Complete", kind: awaiting ? "gap" : "ok", rows: [["What it is", "Average blood sugar over 3 months"], ["Last result", `${live.value}% on ${niceDay(live.date)}`], ["Source", faxed ? "Clinic fax" : "Patient's chart"]] }]} />}
+    {!pc.lab && <Card card="latest" title="Latest test results">{pc.labs.map(([n, v, d, hi]) => <Line key={n}><span>{n}</span><span><b style={{ color: hi ? t.gap : t.text }}>{v}</b>, {niceDay(d)}</span></Line>)}</Card>}
   </>;
 }
 
 const KIND_ICON = { visit: Stethoscope, test: FlaskConical, med: Pill, doc: Printer, pa: ClipboardCheck };
 function Timeline() {
-  const { t, s, pc, cs, openDoc } = useApp();
+  const { t, s, pc, openDoc } = useApp();
   const [kind, setKind] = useState("all");
-  const all = historyOf(pc, cs, s.queue);
+  const all = historyOf(pc, s.cases, s.queue);
   const rows = all.filter((r) => kind === "all" || r.kind === kind);
   return <>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
@@ -137,7 +140,8 @@ function Tests() {
   const { t, pc, cs, now } = useApp();
   const age = pc.lab ? daysOld(pc.lab.date, now()) : null;
   const stale = age > LAB_LIMIT;
-  const newer = cs && cs.criteria[2].lab.date !== pc.lab.date && cs.criteria[2].lab;
+  const live = pc.lab && cs && cs.criteria[2].lab;
+  const newer = live && live.date !== pc.lab.date && live;
   return <>
     {pc.lab && <Card card="a1c" title="HbA1c" right={<Status kind={stale ? "gap" : "ok"}>{stale ? `Too old, ${age} days` : `Current, ${age} days old`}</Status>}>
       <div className="font-bold" style={{ fontSize: 30, lineHeight: "36px", letterSpacing: "-.02em" }}>{pc.lab.value}%</div>
@@ -145,43 +149,93 @@ function Tests() {
       {newer && <p style={{ margin: "12px 0 0", paddingLeft: 9, fontSize: 13, lineHeight: "20px", color: t.info, ...bar(t, "info") }}>A newer result ({newer.value}%, {niceDay(newer.date)}) came by fax. It has not been filed to this chart.</p>}
     </Card>}
     <Card card="otherlabs" title={pc.lab ? "Other results" : "Results"}>
-      {pc.labs.map(([n, v, d, hi]) => <Line key={n}><span>{n}</span><span><b style={{ color: hi ? t.gap : t.text }}>{v}{hi ? " (high)" : ""}</b><span style={{ marginLeft: 12, color: t.text2 }}>{niceDay(d)}</span></span></Line>)}
+      {pc.labs.map(([n, v, d, hi]) => <Line key={n}><span>{n}</span><span><b style={{ color: hi ? t.gap : t.text }}>{v}{hi ? " (out of range)" : ""}</b><span style={{ marginLeft: 12, color: t.text2 }}>{niceDay(d)}</span></span></Line>)}
     </Card>
   </>;
 }
 
 function Medications() {
-  const { t, pc } = useApp();
-  if (!pc.fills) return <Card card="meds" title="Current medications">{pc.meds.map(([n, sig, d]) => <Line key={n}><span><b className="font-medium">{n}</b><br /><span style={{ color: t.text2 }}>{sig}</span></span><span style={{ color: t.text2 }}>Refilled {niceDay(d)}</span></Line>)}</Card>;
-  return (
-    <Card card="metformin" title="Metformin 1000 mg refills" right={<Status kind="ok">{pc.fillNote}</Status>}>
-      {pc.fills.map(([d, n]) => <Line key={d}><span>{niceDay(d)}</span><span style={{ color: t.text2 }}>{n}-day supply</span></Line>)}
+  const { t, s, pc } = useApp();
+  return pc.meds.map((x) => describeMed(x, s.cases)).map((m) => (
+    <Card key={m.name} card={`med-${m.name}`} title={m.name} right={<Status kind={m.kind}>{m.tag}</Status>}>
+      <p style={{ margin: "0 0 8px", fontSize: 13, lineHeight: "20px", color: t.text2 }}>{m.sig}{m.note ? `. ${m.note}.` : ""}</p>
+      {(m.fills || []).map(([d, n]) => <Line key={d}><span>Refilled {niceDay(d)}</span><span style={{ color: t.text2 }}>{n}-day supply</span></Line>)}
+      {!m.fills && <Line><span>Prescribed {niceDay(m.written)}</span><span style={{ color: t.text2 }}>Not filled yet</span></Line>}
     </Card>
+  ));
+}
+
+/* What a tap on a patient shows: who they are, what they take and the way into the full record. */
+function Glance({ p }) {
+  const { t, s, requestId, openRequest, openRecord } = useApp();
+  const head = { margin: "0 0 4px", fontSize: 13, color: t.text };
+  const test = p.lab ? ["HbA1c", `${p.lab.value}%`, p.lab.date] : p.labs[0];
+  return (
+    <div className="ac-fade ac-glance">
+      <p style={{ margin: "0 0 16px", fontSize: 13, lineHeight: "20px", color: t.text2 }}>Born {niceDay(p.dob)}, {p.sex}, <span className="whitespace-nowrap">{p.mrn}</span><br />{p.plan}<br />Allergies: <span style={{ color: t.text }}>{p.allergies}</span></p>
+      <h2 className="font-semibold" style={head}>Medications</h2>
+      <ul style={{ margin: "0 0 16px", padding: 0, listStyle: "none" }}>
+        {p.meds.map((x) => describeMed(x, s.cases)).map((m) => {
+          const line = <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3"><span style={{ flex: "1 1 190px" }}><span className="block font-medium" style={{ fontSize: 13, lineHeight: "20px", color: t.text }}>{m.name}</span><span className="block" style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>{m.sig}</span></span><span className="shrink-0"><Status kind={m.kind}>{m.tag}</Status></span></span>;
+          const box = { padding: "8px 12px", minHeight: 44 };
+          return (
+            <li key={m.name} style={{ borderTop: `1px solid ${t.border}` }}>
+              {m.pa
+                ? <button type="button" aria-pressed={m.pa === requestId} title="Show this prior authorization" onClick={() => openRequest(m.pa)} className="ac-row w-full flex items-center gap-3 text-left" style={{ ...box, outlineOffset: -2, backgroundColor: m.pa === requestId ? t.accentBg : undefined }}>{line}<ChevronRight size={15} color={t.muted} aria-hidden="true" className="shrink-0" /></button>
+                : <div className="flex items-center gap-3" style={{ ...box, paddingRight: 39 }}>{line}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      <dl className="ac-pair" style={{ margin: "0 0 16px", fontSize: 13, lineHeight: "20px" }}>
+        <div><dt className="font-semibold">Latest test</dt><dd style={{ margin: 0, color: t.text2 }}>{test[0]} {test[1]}, {niceDay(test[2])}</dd></div>
+        <div><dt className="font-semibold">Last visit</dt><dd style={{ margin: 0, color: t.text2 }}>{niceDay(p.notes[0][0])} with Dr. Okafor</dd></div>
+      </dl>
+      <Btn kind="primary" icon={History} onClick={() => openRecord("history")}>See patient history</Btn>
+    </div>
   );
 }
 
-function PatientList({ term, onPick }) {
-  const { t, s, caseId } = useApp();
+function PatientList() {
+  const { t, s, term, patientId, openPatient, closePatient } = useApp();
+  const box = useRef(null);
   const q = term.trim().toLowerCase();
   const list = Object.values(PATIENTS).filter((p) => !q || [p.name, p.mrn, p.reason, p.dob, niceDay(p.dob)].join(" ").toLowerCase().includes(q));
+  /* The row above may have just collapsed, so bring the opened one back into view. */
+  useEffect(() => {
+    const row = patientId && box.current.querySelector("[data-open]");
+    if (!row) return;
+    const top = row.getBoundingClientRect().top - box.current.getBoundingClientRect().top;
+    const below = top + row.offsetHeight - box.current.clientHeight;
+    if (top < 0 || below > 0) box.current.scrollTo({ top: box.current.scrollTop + (top < 0 ? top : Math.min(top, below)) });
+  }, [patientId]);
   return (
-    <ul aria-label="Patients" className="ac-scroll ac-fade flex-1" style={{ margin: 0, padding: "4px 0", listStyle: "none" }}>
-      {list.map((p) => {
-        const cs = s.cases[p.id];
-        return (
-          <li key={p.id} className="ac-row flex items-center gap-3" style={{ padding: "12px 20px", backgroundColor: p.id === caseId ? t.accentBg : undefined }}>
-            <Avatar p={p} size={40} />
-            <div className="flex-1 min-w-0">
-              <button type="button" aria-label={`Open ${p.name}`} aria-current={p.id === caseId ? "true" : undefined} onClick={() => onPick(p.id)} className="ac-open font-semibold text-left" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{p.name}</button>
-              <div className="truncate" style={{ fontSize: 13, lineHeight: "20px", color: t.text2 }}>{p.age}, {p.reason}</div>
-            </div>
-            <div className="text-right shrink-0" style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>{cs ? <Status kind={FSM_TONE[cs.fsm]}>{human(cs.fsm)}</Status> : `Seen ${niceDay(lastVisit(p)).split(",")[0]}`}</div>
-            <ChevronRight size={16} color={t.muted} aria-hidden="true" className="shrink-0" />
-          </li>
-        );
-      })}
-      {!list.length && <li className="text-center" style={{ padding: "40px 16px", fontSize: 13, color: t.text2 }}>No patients match. Try a name, condition or record number.</li>}
-    </ul>
+    <div ref={box} className="ac-scroll ac-fade flex-1">
+      <div style={{ maxWidth: 860, margin: "0 auto", padding: "20px 0 24px" }}>
+        <div className="flex items-baseline gap-3" style={{ padding: "0 20px 12px" }}><h1 className="font-bold" style={{ fontSize: 22, lineHeight: "28px", letterSpacing: "-.015em" }}>Patients</h1><span style={{ fontSize: 13, color: t.text2 }}>{list.length}</span></div>
+        <ul aria-label="Patients" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+          {list.map((p) => {
+            const open = p.id === patientId;
+            const main = relevantRequest(p.id, s.cases);
+            return (
+              <li key={p.id} data-open={open || undefined} style={{ borderTop: `1px solid ${t.border}`, backgroundColor: open ? t.sub : undefined }}>
+                <button type="button" aria-expanded={open} onClick={() => (open ? closePatient() : openPatient(p.id))} className="ac-row w-full flex items-center gap-3 text-left" style={{ padding: "12px 20px", outlineOffset: -2 }}>
+                  <Avatar p={p} size={40} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold" style={{ fontSize: 14, lineHeight: "20px", color: t.text }}>{p.name}</span>
+                    <span className="block truncate" style={{ fontSize: 13, lineHeight: "20px", color: t.text2 }}>{p.age}, {p.reason}</span>
+                  </span>
+                  {main && <span className="shrink-0 text-right"><Status kind={FSM_TONE[s.cases[main].fsm]}>{human(s.cases[main].fsm)}</Status><span className="block" style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>{REQUESTS[main].short}</span></span>}
+                  <ChevronDown size={16} color={t.muted} aria-hidden="true" className="shrink-0" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 200ms" }} />
+                </button>
+                {open && <Glance p={p} />}
+              </li>
+            );
+          })}
+        </ul>
+        {!list.length && <p className="text-center" style={{ margin: 0, padding: "40px 16px", fontSize: 13, color: t.text2 }}>No patients match. Try a name, condition or record number.</p>}
+      </div>
+    </div>
   );
 }
 
@@ -191,19 +245,20 @@ function Avatar({ p, size }) {
 }
 
 /* The banner on the overview follows the request. */
-function requestNews(p, fsm) {
+function requestNews(req, fsm) {
   switch (fsm) {
     case "APPROVED": return { kind: "ok", icon: CheckCircle2, title: "is approved.", text: "The insurer will cover it." };
     case "SUBMITTED": case "PENDING_PAYER": return { kind: "info", icon: Send, title: "is with the insurer.", text: "The request was sent and is being reviewed." };
     case "DENIED": return { kind: "gap", icon: AlertTriangle, title: "was denied.", text: "You can appeal with the information already collected." };
+    case "READY_TO_SUBMIT": return { kind: "info", icon: Send, title: "is ready to submit.", text: "Everything the insurer asked for is collected." };
     case "APPEAL": return { kind: "info", icon: Send, title: "is being appealed.", text: "The insurer will look at the request again." };
-    default: return { kind: "gap", icon: AlertTriangle, title: "was rejected.", text: p.trigger };
+    default: return { kind: "gap", icon: AlertTriangle, title: "was rejected.", text: req.trigger };
   }
 }
 
 function Record() {
-  const { t, pc, cs, hostTab, setHostTab, hostRef } = useApp();
-  const news = cs && requestNews(pc, cs.fsm);
+  const { t, pc, req, cs, hostTab, setHostTab, hostRef } = useApp();
+  const news = cs && requestNews(req, cs.fsm);
   return (
     <div ref={hostRef} className="ac-scroll ac-fade flex-1">
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "20px 20px 24px" }}>
@@ -222,7 +277,7 @@ function Record() {
         <div className="flex flex-col gap-5">
           {hostTab === "orders" && cs && <div className="flex gap-3" style={{ borderRadius: 10, padding: "12px 16px", fontSize: 13, lineHeight: "20px", color: t.text, backgroundColor: tone(t, news.kind).backgroundColor }}>
             <news.icon size={18} color={tone(t, news.kind).color} aria-hidden="true" className="shrink-0" style={{ marginTop: 1 }} />
-            <span><b className="font-semibold">{pc.order.brief} {news.title}</b> {news.text}</span>
+            <span><b className="font-semibold">{req.order.brief} {news.title}</b> {news.text}</span>
           </div>}
           {hostTab === "orders" && <Overview key={pc.id} />}
           {hostTab === "history" && <Timeline key={pc.id} />}
@@ -237,16 +292,15 @@ function Record() {
 }
 
 export default function PatientPanel() {
-  const { t, browse, setBrowse, switchCase } = useApp();
-  const [term, setTerm] = useState("");
-  const listing = browse || term.trim() !== "";
+  const { t, pc, record, setRecord, term, setTerm } = useApp();
+  const reading = pc && record && !term.trim();
   return (
     <main aria-label="Patients" className="h-full flex flex-col" style={{ color: t.text, backgroundColor: t.panel }}>
       <div className="shrink-0 flex items-center gap-2" style={{ height: 52, padding: "0 20px", borderBottom: `1px solid ${t.border}` }}>
+        {reading && <Btn icon={ChevronLeft} onClick={() => setRecord(false)} style={{ height: 38, padding: "0 14px 0 10px", borderRadius: 8 }}>All patients</Btn>}
         <div className="flex-1 min-w-0"><SearchBox id="patient-search" label="Find a patient" value={term} onChange={setTerm} /></div>
-        <Btn aria-pressed={listing} onClick={() => { setTerm(""); setBrowse(!listing); }} style={{ height: 38, padding: "0 14px", borderRadius: 8 }}>{listing ? "Back to record" : "All patients"}</Btn>
       </div>
-      {listing ? <PatientList term={term} onPick={(id) => { setTerm(""); switchCase(id); }} /> : <Record />}
+      {reading ? <Record /> : <PatientList />}
     </main>
   );
 }

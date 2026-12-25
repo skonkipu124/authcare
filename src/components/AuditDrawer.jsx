@@ -3,7 +3,8 @@ import { Activity, Lock, User, X } from "lucide-react";
 import { SANS } from "../theme.js";
 import { useApp } from "../context.js";
 import { clockTime, isoDay, niceDay } from "../lib/time.js";
-import { CASES } from "../data/fixtures.js";
+import { PATIENTS } from "../data/patients.js";
+import { REQUESTS } from "../data/requests.js";
 import { ROLE, human } from "../lib/labels.js";
 import { isHuman } from "../state/reducer.js";
 import { Chip, IconBtn, Segmented } from "./ui.jsx";
@@ -27,7 +28,7 @@ export default function AuditDrawer() {
             <li key={e.seq} style={{ padding: "12px 0", borderBottom: `1px solid ${t.border}` }}>
               <div className="flex items-center gap-2" style={{ fontSize: 12, color: t.text2 }}><span>{niceDay(isoDay(e.at))}, {clockTime(e.at)}</span><span className="ml-auto" style={{ fontFamily: SANS }}><Chip kind={isHuman(e.role) ? "accent" : "plain"} icon={isHuman(e.role) ? User : Activity}>{ROLE[e.role] || e.role}</Chip></span></div>
               <div className="font-semibold" style={{ marginTop: 4, fontSize: 13, lineHeight: "20px" }}>{e.action}</div>
-              <div style={{ marginTop: 4, fontSize: 12, lineHeight: "16px", color: t.text2, overflowWrap: "anywhere" }}>{CASES[e.entity] ? CASES[e.entity].name : e.entity}{/^[A-Z_]+$/.test(e.to) ? `, now ${human(e.to).toLowerCase()}` : ""}</div>
+              <div style={{ marginTop: 4, fontSize: 12, lineHeight: "16px", color: t.text2, overflowWrap: "anywhere" }}>{REQUESTS[e.entity] ? `${PATIENTS[REQUESTS[e.entity].patient].name}, ${REQUESTS[e.entity].order.brief}` : e.entity}{/^[A-Z_]+$/.test(e.to) ? `, now ${human(e.to).toLowerCase()}` : ""}</div>
             </li>
           ))}
         </ol>

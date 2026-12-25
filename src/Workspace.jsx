@@ -4,6 +4,7 @@ import { THEME, EASE, CSS, cssVars } from "./theme.js";
 import { Ctx } from "./context.js";
 import { BASE } from "./lib/time.js";
 import { PATIENTS } from "./data/patients.js";
+import { MAIN, REQUESTS, relevantRequest } from "./data/requests.js";
 import { initialState, isDone, bindBlocker, reducer } from "./state/reducer.js";
 import FaxPanel from "./components/FaxPanel.jsx";
 import PaPanel from "./components/PaPanel.jsx";
@@ -20,14 +21,17 @@ const NARROW = 960;
 export default function Workspace({ onReset, wasReset }) {
   const t = THEME;
   const [s, dispatch] = useReducer(reducer, undefined, initialState);
-  const [caseId, setCaseId] = useState("case-glp1");
+  /* Nothing is open at the start. `requestId` always belongs to the open patient. */
+  const [patientId, setPatientId] = useState(null);
+  const [requestId, setRequestId] = useState(null);
   const [mode, setMode] = useState("p1");
-  const [side, setSide] = useState({ left: { open: true, pct: 31 }, right: { open: true, pct: 31 } });
+  const [side, setSide] = useState({ left: { open: false, pct: 31 }, right: { open: false, pct: 31 } });
   const [dragging, setDragging] = useState(false);
-  const [view, setView] = useState("pa");
+  const [view, setView] = useState("host");
   const [hostTab, setHostTab] = useState("orders");
   const [bench, setBench] = useState(null);
-  const [browse, setBrowse] = useState(false);
+  const [record, setRecord] = useState(false);
+  const [term, setTerm] = useState("");
   const [ai, setAi] = useState(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState({ key: null, n: 0 });
@@ -67,8 +71,9 @@ export default function Workspace({ onReset, wasReset }) {
   }, []);
 
   const narrow = width < NARROW;
-  const pc = PATIENTS[caseId];
-  const cs = s.cases[caseId];
+  const pc = PATIENTS[patientId];
+  const req = REQUESTS[requestId];
+  const cs = s.cases[requestId];
   const send = (a) => dispatch({ ...a, at: now() });
 
   /* Panel budget: past 35% there is only room for one expanded sidecar. */
@@ -101,15 +106,15 @@ export default function Workspace({ onReset, wasReset }) {
   }, wait);
   const flashCls = (key) => (flash.key === key ? `ac-glow${flash.n % 2}` : "");
 
-  const runAi = (where, labels, ms, done) => {
+  const runAi = (where, labels, ms, done, about = requestId) => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    labels.slice(0, -1).forEach((label, i, all) => later(() => setAi({ where, label }), (ms / all.length) * i));
+    labels.slice(0, -1).forEach((label, i, all) => later(() => setAi({ where, label, requestId: about }), (ms / all.length) * i));
     later(() => {
       lock.current = false;
       setBusy(false);
-      setAi({ where, label: labels[labels.length - 1], done: true });
+      setAi({ where, label: labels[labels.length - 1], done: true, requestId: about });
       done();
       later(() => setAi((a) => (a && a.done ? null : a)), 2400);
     }, ms);
@@ -121,16 +126,22 @@ export default function Workspace({ onReset, wasReset }) {
     setBench({ id, page });
   };
   const closeDoc = () => { const id = bench.id; setBench(null); pulse(`q:${id}`); };
-  const switchCase = (id) => {
-    setBrowse(false);
-    setCaseId(id);
-    setHostTab("orders");
-    [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
+  const toTop = () => [paRef, hostRef].forEach((r) => { if (r.current) r.current.scrollTo({ top: 0 }); });
+  /* Opening a patient brings up their own prior authorizations, the most relevant one first. */
+  const openPatient = (id, request = relevantRequest(id, s.cases)) => {
+    setRecord(false);
+    setTerm("");
+    setPatientId(id);
+    setRequestId(request);
+    toTop();
+    if (request && !narrow) reveal("pa");
   };
+  const closePatient = () => { setPatientId(null); setRequestId(null); fold("right"); };
+  const openRequest = (id) => { setRequestId(id); toTop(); reveal("pa"); };
+  const openRecord = (tab) => { setTerm(""); setHostTab(tab); setRecord(true); };
   const followEvidence = (e) => {
     if (e.type === "doc") { openDoc(e.id, e.page); return; }
-    setBrowse(false);
-    setHostTab(e.tab);
+    openRecord(e.tab);
     if (narrow) setView("host");
     pulse(`h:${e.card}`, 120);
   };
@@ -142,14 +153,14 @@ export default function Workspace({ onReset, wasReset }) {
     const item = s.queue.find((q) => q.id === id);
     const block = bindBlocker(s, item, now());
     if (block) { toast(block); return; }
-    if (caseId !== "case-glp1") switchCase("case-glp1");
+    if (requestId !== MAIN) openPatient(REQUESTS[MAIN].patient, MAIN);
     reveal("pa");
     if (paRef.current) paRef.current.scrollTo({ top: 0 });
     const n = item.binds.length;
     runAi("pa", ["Reading the fax...", "Checking the insurer's requirements...", `Updated ${n} ${n === 1 ? "requirement" : "requirements"}`], 1300, () => {
       send({ type: "BIND", id });
       pulse(`c:${item.binds[0].crit}`, 350);
-    });
+    }, MAIN);
   };
   const requestLab = () => runAi("pa", ["Preparing the fax...", "Fax ready to send"], 900, () => {
     send({ type: "REQUEST_LAB" });
@@ -163,14 +174,14 @@ export default function Workspace({ onReset, wasReset }) {
     toast("The clinic replied: HbA1c 8.1%");
   });
   const submitPa = () => {
-    const id = caseId;
+    const id = requestId;
     runAi("pa", [mode === "p1" ? "Sending through the clearinghouse..." : "Sending to the insurer...", "Request accepted"], 1200, () => {
       send({ type: "MOVE", caseId: id, to: "SUBMITTED", role: "Tech", action: mode === "p1" ? "Submitted through the clearinghouse" : "Submitted directly to the insurer" });
       later(() => send({ type: "MOVE", caseId: id, to: "PENDING_PAYER", role: "FHIR Adapter", action: "Insurer received it" }), 1300);
     });
   };
   const openModal = (on) => {
-    if (on && !cs) { toast(`${pc.name} has no prior authorization to sign`); return; }
+    if (on && !cs) { toast(pc ? `${pc.name} has no prior authorization to sign` : "Open a patient first"); return; }
     setModal(on);
   };
   const act = {
@@ -186,8 +197,8 @@ export default function Workspace({ onReset, wasReset }) {
   const urgent = s.queue.filter((q) => q.deadline && q.status !== "RESOLVED").length;
   const w = (k) => (side[k].open ? `${side[k].pct}%` : `${RAIL}px`);
   const value = {
-    t, s, now, caseId, pc, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
-    hostTab, setHostTab, bench, browse, setBrowse, ai, busy, toast, flashCls, openDoc, closeDoc, switchCase, followEvidence, goCriterion,
+    t, s, now, patientId, requestId, pc, req, cs, mode, setMode: changeMode, side, dragging, setDragging, resizeSide: narrow ? null : resizeSide, expand, fold,
+    hostTab, setHostTab, bench, record, setRecord, term, setTerm, ai, busy, toast, flashCls, openDoc, closeDoc, openPatient, closePatient, openRequest, openRecord, followEvidence, goCriterion,
     sendToPa, requestLab, simulateReply, submitPa, act, setModal: openModal, setAuditOpen, guide, setGuide, queueRef, paRef, hostRef,
   };
 

@@ -7,6 +7,7 @@ import { code } from "../theme.js";
 import { useApp } from "../context.js";
 import { isoDay, daysOld, niceDay } from "../lib/time.js";
 import { LAB_LIMIT, PRESCRIBER } from "../data/fixtures.js";
+import { requestsOf } from "../data/requests.js";
 import { isDone, fieldOf } from "../state/reducer.js";
 import { buildFhir } from "../lib/fhir.js";
 import { human, STEPS, STEP_LABEL } from "../lib/labels.js";
@@ -70,21 +71,21 @@ function SendRoute() {
 }
 
 function AccessKey() {
-  const { t, pc } = useApp();
+  const { t, req } = useApp();
   return <>
     <div className="ac-fade flex items-center justify-between gap-2" style={{ marginTop: 12 }}>
-      <span style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>Access key<br /><b className="font-semibold select-all" style={{ fontSize: 15, color: t.text }}>{pc.accessKey}</b></span>
-      <CopyBtn text={pc.accessKey} label="Copy access key" />
+      <span style={{ fontSize: 12, lineHeight: "18px", color: t.text2 }}>Access key<br /><b className="font-semibold select-all" style={{ fontSize: 15, color: t.text }}>{req.accessKey}</b></span>
+      <CopyBtn text={req.accessKey} label="Copy access key" />
     </div>
     <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: "18px", color: t.text2 }}>Goes through the service your pharmacy already uses.</p>
   </>;
 }
 
 function FhirPreview() {
-  const { t, pc, cs } = useApp();
+  const { t, pc, req, cs } = useApp();
   const [op, setOp] = useState("submit");
   const [res, setRes] = useState("Claim");
-  const fhir = buildFhir(pc, cs);
+  const fhir = buildFhir(pc, req, cs);
   const set = fhir[op];
   const key = set[res] ? res : Object.keys(set)[0];
   const text = JSON.stringify(set[key], null, 2);
@@ -139,7 +140,7 @@ function LabActions() {
 
 /* The requirement to work on now is open. The rest are one line until selected. */
 function Requirement({ c, next }) {
-  const { t, now, cs, flashCls, followEvidence, setModal } = useApp();
+  const { t, now, cs, flashCls, followEvidence, openDoc, setModal } = useApp();
   const [pick, setPick] = useState(null);
   const open = pick === null ? next : pick;
   const [kind, Icon] = CRIT_LOOK[c.status];
@@ -156,9 +157,10 @@ function Requirement({ c, next }) {
       {open && <div className="ac-fade" style={{ padding: "0 16px 16px 54px" }}>
         {c.lab && todo
           ? <p style={p}>The result on file is <b className="font-semibold" style={{ color: t.gap }}>{daysOld(c.lab.date, now())} days old</b> ({c.lab.value}%, {niceDay(c.lab.date)}). The insurer accepts {LAB_LIMIT} days or fewer.</p>
-          : <p style={p}>{c.rule}</p>}
+          : <p style={p}>{todo && c.gap ? c.gap : c.rule}</p>}
         {c.ev.length > 0 && !(c.lab && todo) && <div className="flex flex-wrap items-center gap-2">{c.ev.map((e) => <Chip key={e.label} kind="info" icon={e.type === "doc" ? FileText : Activity} onClick={() => followEvidence(e)} title="Show where this came from">{e.label}</Chip>)}</div>}
-        {c.id === "c3" && todo && <LabActions />}
+        {c.lab && todo && <LabActions />}
+        {c.fax && todo && <div style={{ marginTop: 12 }}><Btn small icon={Eye} onClick={() => openDoc(c.fax, 1)}>View the fax we sent</Btn></div>}
         {c.id === "c4" && <>
           {cs.attestation && <p style={{ ...p, color: t.text }}>“{cs.attestation.rationale}”<br /><span style={{ color: t.text2 }}>{`${PRESCRIBER.name}, ${niceDay(isoDay(cs.attestation.at))}`}</span></p>}
           {cs.attestation ? <Btn small icon={Eye} onClick={() => setModal(true)}>View signature</Btn>
@@ -171,10 +173,10 @@ function Requirement({ c, next }) {
 }
 
 function PaFooter() {
-  const { t, cs, caseId, submitPa, act, busy } = useApp();
+  const { t, req, cs, requestId, submitPa, act, busy } = useApp();
   const gaps = cs.criteria.filter((c) => !isDone(c));
   const line = (text, c) => <p style={{ margin: "0 0 8px", fontSize: 12, lineHeight: "18px", color: c || t.text2 }}>{text}</p>;
-  const move = (to, role, action) => act.send({ type: "MOVE", caseId, to, role, action });
+  const move = (to, role, action) => act.send({ type: "MOVE", caseId: requestId, to, role, action });
   switch (cs.fsm) {
     case "READY_TO_SUBMIT":
       return <>{line("All 4 requirements are met.", t.ok)}<Btn full kind="primary" icon={busy ? Loader2 : Send} spin={busy} disabled={busy} onClick={submitPa}>{busy ? "Sending…" : "Submit to insurer"}</Btn></>;
@@ -185,47 +187,55 @@ function PaFooter() {
         <Btn kind="demo" icon={Check} onClick={() => move("APPROVED", "FHIR Adapter", "Insurer's decision received")}>Approve</Btn>
         <Btn kind="danger" icon={X} onClick={() => move("DENIED", "FHIR Adapter", "Insurer's decision received")}>Deny</Btn></div></>;
     case "APPROVED":
-      return <p className="flex items-center gap-2 font-semibold" style={{ margin: 0, fontSize: 13, color: t.ok }}><CheckCircle2 size={16} className="shrink-0" />Approved. Reference AUTH-DEMO-2207.</p>;
+      return <p className="flex items-center gap-2 font-semibold" style={{ margin: 0, fontSize: 13, color: t.ok }}><CheckCircle2 size={16} className="shrink-0" />Approved. Reference {req.ref}.</p>;
     case "DENIED":
       return <>{line(`Denied: ${cs.denial}.`, t.bad)}<Btn full kind="primary" icon={FileText} onClick={() => move("APPEAL", "Tech", "Appeal started")}>Start appeal</Btn></>;
     case "APPEAL":
-      return <><p className="font-semibold" style={{ margin: "0 0 4px", fontSize: 13, color: t.gap }}>Appeal started</p>{line("The appeal includes the metformin history, the new HbA1c and the signed reason. The prescriber adds a note on the maximum dose.")}</>;
+      return <><p className="font-semibold" style={{ margin: "0 0 4px", fontSize: 13, color: t.gap }}>Appeal started</p>{line(req.appeal)}</>;
     default:
       return <>{line(`${gaps.length} ${gaps.length === 1 ? "requirement" : "requirements"} left before you can submit.`)}<Btn full icon={Lock} disabled>Submit to insurer</Btn></>;
   }
 }
 
-/* Shown for patients who have a chart but no request. */
-function NoRequest() {
-  const { t, pc, switchCase } = useApp();
+/* Nothing to show yet: no patient is open, or the patient needs no approval. */
+function Empty() {
+  const { t, pc } = useApp();
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center" style={{ padding: 32 }}>
       <Tile kind="info" icon={ClipboardCheck} size={44} />
-      <p className="font-semibold" style={{ margin: "16px 0 4px", fontSize: 15 }}>No prior authorization</p>
-      <p style={{ margin: "0 0 16px", maxWidth: 260, fontSize: 13, lineHeight: "20px", color: t.text2 }}>None of {pc.name.split(" ")[0]}&apos;s medications need approval from the insurer.</p>
-      <Btn small onClick={() => switchCase("case-glp1")}>Open Maya&apos;s request</Btn>
+      <p className="font-semibold" style={{ margin: "16px 0 4px", fontSize: 15 }}>{pc ? "No prior authorizations" : "Open a patient"}</p>
+      <p style={{ margin: 0, maxWidth: 260, fontSize: 13, lineHeight: "20px", color: t.text2 }}>{pc ? `None of ${pc.name.split(" ")[0]}'s medications need approval from the insurer.` : "Their prior authorizations will show here, one for each medication that needs approval."}</p>
     </div>
   );
 }
 
+/* One tab for each of the open patient's medications that needs approval. */
+function RequestTabs() {
+  const { s, pc, requestId, openRequest } = useApp();
+  const mine = requestsOf(pc.id);
+  if (mine.length < 2) return null;
+  return <div className="shrink-0" style={{ padding: "12px 16px 0" }}><Segmented full label={`Prior authorizations for ${pc.name}`} value={requestId} onChange={openRequest} options={mine.map((r) => [r.id, r.short, STEP_LABEL[s.cases[r.id].fsm]])} /></div>;
+}
+
 function Request({ width }) {
-  const { t, pc, cs, ai, paRef, flashCls } = useApp();
+  const { t, pc, req, cs, ai, requestId, paRef, flashCls } = useApp();
   const done = cs.criteria.filter(isDone).length;
   const next = cs.criteria.find((c) => !isDone(c));
   return <>
+    <RequestTabs />
     <div ref={paRef} className="ac-scroll flex-1 flex flex-col">
       <div className="shrink-0" style={{ padding: "16px 16px 0" }}>
-        <p className="font-semibold" style={{ margin: 0, fontSize: 16, lineHeight: "22px", letterSpacing: "-.01em", color: t.text }}>{pc.order.brief}</p>
+        <p className="font-semibold" style={{ margin: 0, fontSize: 16, lineHeight: "22px", letterSpacing: "-.01em", color: t.text }}>{req.order.brief}</p>
         <p style={{ margin: "2px 0 0", fontSize: 13, lineHeight: "20px", color: t.text2 }}>For {pc.name}, {pc.plan}</p>
       </div>
       <div className="shrink-0" style={{ padding: "20px 8px" }}><Stepper fsm={cs.fsm} compact={width < 375} /></div>
-      {ai && ai.where === "pa" && <div className="shrink-0" style={{ padding: "0 16px 16px" }}><AiStrip ai={ai} /></div>}
+      {ai && ai.where === "pa" && ai.requestId === requestId && <div className="shrink-0" style={{ padding: "0 16px 16px" }}><AiStrip ai={ai} /></div>}
       <section className="shrink-0" aria-label="What the insurer needs" style={{ borderBottom: `1px solid ${t.border}` }}>
         <div className="flex items-baseline justify-between" style={{ padding: "4px 16px 12px" }}>
           <h3 className="font-semibold" style={{ fontSize: 14, color: t.text }}>What the insurer needs</h3>
           <span style={{ fontSize: 12, color: t.text2 }}>{done} of 4 done</span>
         </div>
-        <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.map((c) => <Requirement key={`${pc.id}-${c.id}-${c.status}-${c === next}`} c={c} next={c === next} />)}</ol>
+        <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>{cs.criteria.map((c) => <Requirement key={`${requestId}-${c.id}-${c.status}-${c === next}`} c={c} next={c === next} />)}</ol>
       </section>
       <SendRoute />
       <p className="shrink-0" style={{ margin: 0, padding: "0 16px 16px", fontSize: 12, lineHeight: "18px", color: t.text2 }}>AuthCare gathers the paperwork. It never makes a clinical decision or signs for a prescriber.</p>
@@ -239,7 +249,7 @@ function PriorAuth({ width }) {
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
       <PanelHead icon={ClipboardCheck} title="Prior authorization" />
-      {cs ? <Request width={width} /> : <NoRequest />}
+      {cs ? <Request width={width} /> : <Empty />}
     </div>
   );
 }

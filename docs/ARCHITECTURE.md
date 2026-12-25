@@ -9,8 +9,9 @@ src/
   theme.js             Color tokens, fonts and global CSS
   context.js           Shares workspace state with components
   components/          One file per panel or surface, plus shared controls in ui.jsx
-  data/fixtures.js     All synthetic patients, documents and codes
-  data/patients.js     Patients with a chart only, and the full patient list
+  data/fixtures.js     Synthetic faxes, voicemail and email
+  data/patients.js     Synthetic patients: chart, medications and notes
+  data/requests.js     Synthetic prior authorizations, each tied to one patient and medication
   state/reducer.js     Workflow states, evidence checks and the audit log
   lib/fhir.js          Builds the FHIR preview from the current case
   lib/guide.js         Works out the current guide step from the current case
@@ -33,11 +34,11 @@ The `FSM` table lists the allowed moves, and any other move is ignored. `bindBlo
 
 ## Demo clock
 
-The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A fixed date keeps lab ages, refill dates and deadlines consistent. If you change a date in `fixtures.js`, the unit tests check that the refill story still adds up.
+The app always opens on 2026-12-08 at 09:41 and runs in real time from there. A fixed date keeps lab ages, refill dates and deadlines consistent. If you change a date in `src/data`, the unit tests check that the refill story still adds up.
 
 ## Layout
 
-At 960 px and wider, the patient area is the main software, with faxes on its left and prior authorization on its right. Each side panel has a full-height arrow bar on its inner edge (`ArrowBar` in `Sidecar.jsx`). The whole bar is the button: a click closes the panel to a strip with its counts, its name and a tall striped arrow area, and a click anywhere on the strip opens it again. Dragging the bar, or pressing the left and right arrow keys on it, resizes an open panel from 26% to 38%. Opening one past 35% folds the other. `caseId` is the selected patient; patients without a request have no entry in `state.cases`, so check `cs` before using it. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
+At 960 px and wider, the patient area is the main software, with faxes on its left and prior authorization on its right. Each side panel has a full-height arrow bar on its inner edge (`ArrowBar` in `Sidecar.jsx`). The whole bar is the button: a click closes the panel to a strip with its counts, its name and a tall striped arrow area, and a click anywhere on the strip opens it again. Dragging the bar, or pressing the left and right arrow keys on it, resizes an open panel from 26% to 38%. Opening one past 35% folds the other. `patientId` is the open patient and `requestId` the request shown, always one of that patient's own. Both are `null` at the start, and `requestId` is `null` for a patient with no requests, so check `cs` before using it. `relevantRequest` picks the request to show first. Below 960 px, the three areas become tabs. The app fills the window; at 960 px and wider it needs at least 560 px of height.
 
 ## Styling
 

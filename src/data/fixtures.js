@@ -1,47 +1,9 @@
 import { BASE, ts } from "../lib/time.js";
 
-/* Synthetic fixtures */
+/* The office fax machine: everything received or sent, whichever patient is open. All synthetic. */
 export const LAB_LIMIT = 90;
 export const CORR_MAYA = "CORR-MAYA-01";
 export const PRESCRIBER = { name: "Dr. Daniel Okafor, MD", npi: "1000000004", fax: "(555) 014-2280" };
-
-export const CASES = {
-  "case-glp1": {
-    id: "case-glp1", short: "GLP-1 PA", name: "Maya Alvarez", dob: "1978-04-12", age: 48, sex: "Female", mrn: "MRN-004821", allergies: "None recorded", reason: "Type 2 diabetes",
-    conditions: [["E11.65", "Type 2 diabetes with high blood sugar"], ["Z79.84", "Long-term use of diabetes tablets"]],
-    plan: "Meridian Health PPO", bin: "000000", pcn: "DEMO", grp: "MER-2027", accessKey: "CMM-DEMO-84K9",
-    order: {
-      name: "Mounjaro (tirzepatide) 2.5 mg/0.5 mL Auto-Injector", brief: "Mounjaro 2.5 mg/0.5 mL", rxnorm: "2601764", ndc: "0002-1506-80",
-      sig: "Inject 2.5 mg under the skin once a week for 4 weeks", qty: "2 mL (4 pens) / 28 days", qtyValue: 2, written: "2026-12-07",
-    },
-    trigger: "The insurer needs prior authorization, with proof of earlier treatment and a recent HbA1c.",
-    lab: { value: "8.4", date: "2026-06-14" },
-    labs: [["Fasting glucose", "172 mg/dL", "2026-06-14", true], ["eGFR", "88 mL/min/1.73m²", "2026-06-14", false], ["Creatinine", "0.8 mg/dL", "2026-06-14", false]],
-    fills: [["2026-11-13", 30], ["2026-10-14", 30], ["2026-09-14", 30], ["2026-08-15", 30]],
-    fillNote: "120 days filled, Aug to Nov 2026",
-    notes: [
-      ["2026-12-07", "Office visit • Dr. Okafor", "Home fasting readings 160–190 mg/dL while taking metformin 1000 mg twice daily. Starting weekly tirzepatide at the 2.5 mg initiation dose for 4 weeks. HbA1c redrawn at the clinic last week; report has not reached this chart."],
-      ["2026-06-14", "Office visit • Dr. Okafor", "HbA1c 8.4%. Reinforced nutrition plan. Metformin to be titrated to 1000 mg twice daily."],
-    ],
-  },
-  "case-resolved": {
-    id: "case-resolved", short: "Resolved", name: "Marcus Chen", dob: "1969-09-23", age: 57, sex: "Male", mrn: "MRN-009134", allergies: "None recorded", reason: "Type 2 diabetes",
-    conditions: [["E11.65", "Type 2 diabetes with high blood sugar"], ["Z79.84", "Long-term use of diabetes tablets"]],
-    plan: "Meridian Health PPO", bin: "000000", pcn: "DEMO", grp: "MER-2027", accessKey: "CMM-DEMO-31R2",
-    order: {
-      name: "Ozempic (semaglutide) 1 mg dose pen", brief: "Ozempic 1 mg", rxnorm: null, ndc: null,
-      sig: "Inject 1 mg under the skin once a week", qty: "1 pen / 28 days", qtyValue: 1, written: "2026-11-30",
-    },
-    lab: { value: "8.9", date: "2026-11-10" },
-    labs: [["Fasting glucose", "181 mg/dL", "2026-11-10", true], ["eGFR", "79 mL/min/1.73m²", "2026-11-10", false]],
-    fills: [["2026-10-22", 30], ["2026-09-22", 30], ["2026-08-23", 30], ["2026-07-24", 30]],
-    fillNote: "120 days filled, Jul to Nov 2026",
-    notes: [["2026-11-30", "Office visit • Dr. Okafor", "HbA1c 8.9% on maximum tolerated metformin. Weekly GLP-1 ordered. Follow-up in 12 weeks."]],
-  },
-};
-
-export const hostEv = (label, tab, card) => ({ label, type: "host", tab, card });
-export const docEv = (label, id, page) => ({ label, type: "doc", id, page });
 
 export const F = (k, v, extra) => ({ k, v, ...extra });
 const MAYA = [F("patientName", "Maya Alvarez"), F("dob", "1978-04-12")];
@@ -84,6 +46,12 @@ export const QUEUE = [
     fields: [F("patientName", "Marcus Chen"), F("requested", "Nov + Dec visit notes"), F("correlationId", "CORR-77")],
   },
   {
+    id: "FAX-108", dir: "OUTBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "WAITING_ON_CLINIC", conf: null, at: ts("2026-12-07T16:12"), who: "Priya Nair",
+    title: "Request for earlier migraine records", corr: "CORR-82", disposition: "DELIVERED",
+    pages: [{ title: "Medication Records Request", from: "AuthCare Intake", rows: [["To", "Lakeside Clinic"], ["Fax", "(555) 016-7741"], ["Patient", "Priya Nair"], ["Need", "Rizatriptan dates and dose", true], ["Ref", "CORR-82"]], body: 3 }],
+    fields: [F("patientName", "Priya Nair"), F("requested", "Rizatriptan dates and dose"), F("correlationId", "CORR-82")],
+  },
+  {
     id: "FAX-105", dir: "INBOUND", channel: "FAX", cat: "PA_CORRESPONDENCE", status: "ATTACHED_TO_PA", conf: 0.94, at: ts("2026-12-08T07:52"), who: "Marcus Chen",
     title: "November visit note from clinic", corr: "CORR-77",
     pages: [{ title: "Chart Note Reply", from: "(555) 014-2280", rows: [["Patient", "Marcus Chen"], ["Visit", "2026-11-30"], ["HbA1c", "8.9%  (2026-11-10)", true], ["Dec note", "To follow after visit"], ["Ref", "CORR-77"]], sign: "D. Okafor", body: 2 }],
@@ -109,5 +77,3 @@ export const LAB_REPLY = {
   pages: [{ title: "Laboratory Report", from: "(555) 014-2280", rows: [["Patient", "Maya Alvarez"], ["DOB", "1978-04-12"], ["Collected", "2026-12-02"], ["LOINC", "4548-4"], ["HbA1c", "8.1%   HIGH", true], ["Ref range", "4.0 – 5.6%"], ["Ref", CORR_MAYA]], sign: "D. Okafor", body: 2 }],
   fields: [...MAYA, F("loinc", "4548-4"), F("value", "8.1%"), F("collected", "2026-12-02")],
 };
-
-export const RATIONALES = ["Inadequate glycemic control on max tolerated metformin", "Patient intolerance documented"];

@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { BASE, daysOld } from "../lib/time.js";
-import { CASES, QUEUE, RATIONALES } from "../data/fixtures.js";
+import { QUEUE } from "../data/fixtures.js";
+import { MAIN, REQUESTS, relevantRequest, requestsOf } from "../data/requests.js";
 import { buildFhir } from "../lib/fhir.js";
 import { guideStep } from "../lib/guide.js";
 import { PATIENTS } from "../data/patients.js";
 import { historyOf } from "../lib/history.js";
 import { bindBlocker, initialState, isDone, reducer } from "./reducer.js";
 
-const ID = "case-glp1";
+const ID = MAIN;
 const run = (s, ...actions) => actions.reduce((acc, a) => reducer(acc, { at: BASE, ...a }), s);
 const LAB = [{ type: "REQUEST_LAB" }, { type: "DISPOSITION", id: "OUT-201", to: "DELIVERED" }, { type: "REPLY", id: "OUT-201" }, { type: "BIND", id: "FAX-202" }];
-const ATTEST = { type: "ATTEST", caseId: ID, rationale: RATIONALES[0], note: "" };
+const ATTEST = { type: "ATTEST", caseId: ID, rationale: REQUESTS[ID].reasons[0], note: "" };
 const move = (to) => ({ type: "MOVE", caseId: ID, to, role: "Tech", action: "test" });
 const item = (s, id) => s.queue.find((q) => q.id === id);
 
@@ -66,20 +67,21 @@ describe("evidence checks", () => {
 });
 
 describe("synthetic data stays consistent", () => {
-  const maya = CASES[ID];
+  const maya = PATIENTS["pt-alvarez"];
+  const metformin = maya.meds.find((m) => m.name === "Metformin 1000 mg");
   const page = (id, n) => Object.fromEntries(QUEUE.find((q) => q.id === id).pages[n].rows);
 
   it("matches the order on the fax", () => {
-    expect(page("FAX-101", 0).Drug).toBe(maya.order.brief);
-    expect(page("FAX-101", 0).NDC).toBe(maya.order.ndc);
+    expect(page("FAX-101", 0).Drug).toBe(REQUESTS[ID].order.brief);
+    expect(page("FAX-101", 0).NDC).toBe(REQUESTS[ID].order.ndc);
   });
   it("leaves the metformin supply the voicemail describes", () => {
-    const [last, days] = maya.fills[0];
+    const [last, days] = metformin.fills[0];
     const left = days - daysOld(last, BASE);
     expect(String(left)).toBe(QUEUE.find((q) => q.id === "VM-106").fields.find((f) => f.k === "daysRemaining").v);
   });
   it("has unbroken fills that cover the payer's 90 days", () => {
-    const { fills } = maya;
+    const { fills } = metformin;
     expect(fills.reduce((n, f) => n + f[1], 0)).toBe(120);
     fills.slice(1).forEach(([d, n], i) => expect(daysOld(d, Date.parse(fills[i][0]))).toBe(n));
   });
@@ -88,7 +90,7 @@ describe("synthetic data stays consistent", () => {
 describe("FHIR preview", () => {
   it("follows the live case", () => {
     const s = run(initialState(), ...LAB);
-    const { submit } = buildFhir(CASES[ID], s.cases[ID]);
+    const { submit } = buildFhir(PATIENTS["pt-alvarez"], REQUESTS[ID], s.cases[ID]);
     expect(submit.Observation.valueQuantity.value).toBe(8.1);
     expect(submit.QuestionnaireResponse.status).toBe("in-progress");
   });
@@ -104,15 +106,48 @@ describe("patients", () => {
   it("have a history sorted newest first, including the live request", () => {
     const s = run(initialState(), ...LAB, ATTEST);
     Object.values(PATIENTS).forEach((p) => {
-      const days = historyOf(p, s.cases[p.id], s.queue).map((r) => r.day);
+      const days = historyOf(p, s.cases, s.queue).map((r) => r.day);
       expect(days.length, p.name).toBeGreaterThan(2);
       expect(days).toEqual([...days].sort().reverse());
     });
-    expect(historyOf(PATIENTS[ID], s.cases[ID], s.queue).some((r) => r.title === "Request for a new HbA1c test")).toBe(true);
+    expect(historyOf(PATIENTS["pt-alvarez"], s.cases, s.queue).some((r) => r.title === "Request for a new HbA1c test")).toBe(true);
+  });
+});
+
+describe("prior authorizations belong to patients", () => {
+  const s = initialState();
+  it("each covers one medication of its own patient", () => {
+    const fromMeds = Object.values(PATIENTS).flatMap((p) => p.meds.filter((m) => m.pa).map((m) => [m.pa, p.id]));
+    expect(Object.fromEntries(fromMeds)).toEqual(Object.fromEntries(Object.values(REQUESTS).map((r) => [r.id, r.patient])));
+    expect(fromMeds.length).toBe(Object.keys(REQUESTS).length);
+  });
+  it("start with every requirement met once submitted", () => {
+    Object.values(s.cases).filter((c) => c.fsm !== "MISSING_DOCS").forEach((c) => expect(c.criteria.every(isDone)).toBe(true));
+  });
+  it("open on the one that still needs work", () => {
+    expect(relevantRequest("pt-alvarez", s.cases)).toBe(MAIN);
+    expect(relevantRequest("pt-chen", s.cases)).toBe("pa-repatha");
+    expect(relevantRequest("pt-lee", s.cases)).toBeNull();
+    expect(requestsOf("pt-chen").length).toBe(2);
+  });
+  it("point only at faxes, notes and medications that exist", () => {
+    Object.values(REQUESTS).forEach((r) => {
+      const p = PATIENTS[r.patient];
+      const cards = ["condition", "a1c", "otherlabs", ...p.notes.map((n) => `note${n[0]}`), ...p.meds.map((m) => `med-${m.name}`)];
+      r.needs.forEach((n) => n.ev.forEach((e) => expect(cards, r.id).toContain(e.card)));
+      r.needs.filter((n) => n.fax).forEach((n) => expect(QUEUE.some((q) => q.id === n.fax)).toBe(true));
+    });
+  });
+  it("build insurer data for every patient", () => {
+    Object.values(REQUESTS).forEach((r) => expect(buildFhir(PATIENTS[r.patient], r, s.cases[r.id]).submit.Condition.code.coding[0].code).toBe(r.dx.code));
   });
 });
 
 describe("guide", () => {
+  it("starts by opening the main patient", () => {
+    expect(guideStep(initialState(), null, null)).toMatchObject({ n: 1, open: true });
+    expect(guideStep(initialState(), "pa-repatha", "pt-chen").other).toBe(true);
+  });
   it("moves forward with the case", () => {
     const n = (...a) => guideStep(run(initialState(), ...a), ID).n;
     expect([n(), n(...LAB.slice(0, 2)), n(...LAB.slice(0, 3)), n(...LAB), n(...LAB, ATTEST)]).toEqual([1, 2, 3, 4, 5]);

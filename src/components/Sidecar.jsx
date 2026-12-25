@@ -77,7 +77,7 @@ function ArrowBar({ which, name, rail }) {
         <span className="flex flex-col items-center gap-3 shrink-0"><Icon size={20} color={t.accent} aria-hidden="true" />{rail}</span>
         <span className="uppercase whitespace-nowrap shrink-0" style={{ ...stencil, writingMode: "vertical-rl", transform: left ? "rotate(180deg)" : "none", margin: "16px 0", opacity: 0.6, fontSize: 27, lineHeight: "32px" }}>{name}</span>
       </>}
-      <span className="ac-press flex flex-1 min-h-0 items-center justify-center" style={open ? { width: "100%", color: t.accent } : { width: "100%", color: t.accent, backgroundImage: `repeating-linear-gradient(${left ? 135 : 45}deg, ${t.stripes[0]} 0 7px, ${t.stripes[1]} 7px 14px)` }}><Arrow size={open ? 26 : 34} strokeWidth={2.75} className="shrink-0" aria-hidden="true" /></span>
+      <span className="ac-fill flex flex-1 min-h-0 items-center justify-center" style={open ? { width: "100%", color: t.accent } : { width: "100%", color: t.accent, backgroundImage: `repeating-linear-gradient(${left ? 135 : 45}deg, ${t.stripes[0]} 0 7px, ${t.stripes[1]} 7px 14px)` }}><Arrow size={open ? 26 : 34} strokeWidth={2.75} className="shrink-0" aria-hidden="true" /></span>
     </button>
   );
 }

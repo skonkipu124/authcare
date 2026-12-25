@@ -1,16 +1,16 @@
 # AuthCare
 
-AuthCare is an interactive demo of a prior authorization workspace for clinics and pharmacies. Faxes are on the left, patients in the middle and prior authorization on the right. AuthCare gathers what an insurer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
+AuthCare is an interactive demo of a prior authorization workspace for clinics and pharmacies. Faxes are on the left, patients in the middle and prior authorization on the right. Open a patient to see their medications and the prior authorization for each one that needs it. AuthCare gathers what an insurer asks for, shows what is missing, and sends the prescriber only the question that needs clinical judgment.
 
 **All data is synthetic.** There are no real patients, no backend and no network calls. AuthCare is not a medical device and must not be used for care.
 
-![AuthCare with faxes on the left, the patient record in the middle and prior authorization on the right](docs/screenshot.png)
+![AuthCare with the closed Faxes panel on the left, an open patient in the middle and prior authorization on the right](docs/screenshot.png)
 
 ## Try it
 
 **[Open the live demo](https://authcare.vercel.app)**
 
-A guide bar at the top of the app leads through the story in six steps:
+A guide bar at the top of the app leads through the story. Choose **Open Maya**, then follow the six steps:
 
 1. Fax the clinic for a new HbA1c test.
 2. Play the clinic's reply.
@@ -19,7 +19,7 @@ A guide bar at the top of the app leads through the story in six steps:
 5. Submit the request.
 6. Play the insurer, and approve or deny it.
 
-Afterwards, look through the other patients, check the handwritten fax, open the activity log, or choose **Direct to insurer** to see the FHIR data. **Reset demo** starts over.
+Afterwards, open the other patients to see requests at every stage, check the handwritten fax, open the activity log, or choose **Direct to insurer** to see the FHIR data. **Reset demo** starts over.
 
 ## Run it locally
 

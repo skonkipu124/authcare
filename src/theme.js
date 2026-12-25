@@ -65,8 +65,11 @@ html, body { margin: 0; }
 .ac-press { transition: transform 140ms ${EASE}, background-color 180ms, border-color 180ms, color 180ms, box-shadow 180ms; }
 .ac-press:not(:disabled):active { transform: scale(.98); }
 .ac-soft:not(:disabled):hover { background-color: var(--ac-sub) !important; border-color: var(--ac-strong) !important; }
-.ac-press { transition: background-color 180ms, color 180ms; }
-.ac-bar:hover .ac-press { background-image: none !important; background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
+.ac-fill { transition: background-color 180ms, color 180ms; }
+.ac-glance { padding: 4px 20px 20px 72px; }
+.ac-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .ac-glance { padding-left: 20px; } }
+.ac-bar:hover .ac-fill { background-image: none !important; background-color: var(--ac-accent) !important; border-color: var(--ac-accent) !important; color: #FFFFFF !important; }
 .ac-solid:not(:disabled):hover { background-color: var(--ac-hover) !important; }
 .ac-row { position: relative; transition: background-color 180ms; }
 .ac-row:hover { background-color: var(--ac-sub); }

@@ -1,13 +1,17 @@
+import { MAIN } from "../data/requests.js";
 import { isDone } from "../state/reducer.js";
 
 /* The guided path follows the case itself, so it stays right whichever button the visitor uses.
    `target` is the element to pulse: a criterion (c1 to c4) or the panel footer. */
 export const GUIDE_STEPS = 6;
 
-export function guideStep(s, caseId) {
-  if (caseId === "case-resolved") return { other: true, text: "Marcus Chen's request is already approved. Maya Alvarez's is the one to work through." };
-  if (!s.cases[caseId]) return { other: true, text: "This patient has no prior authorization. Maya Alvarez's is the one to work through." };
-  const cs = s.cases[caseId];
+export function guideStep(s, requestId, patientId) {
+  const cs = s.cases[MAIN];
+  if (requestId !== MAIN) {
+    const begun = s.queue.some((q) => q.id === "OUT-201");
+    if (!patientId && !begun) return { n: 1, open: true, text: "Start with Maya Alvarez. The insurer rejected her Mounjaro." };
+    return { other: true, text: begun ? "Go back to Maya Alvarez to carry on with her Mounjaro request." : "Look around, or open Maya Alvarez to follow the six steps." };
+  }
   const out = s.queue.find((q) => q.id === "OUT-201");
   const reply = s.queue.some((q) => q.id === "FAX-202");
   switch (cs.fsm) {

@@ -2,6 +2,12 @@
 
 ## 1.3.0 (2026-12-25)
 
+- The app opens on a list of eight patients with both side panels closed
+- A patient expands to an overview, with a button to their full history
+- Prior authorization follows the open patient, with a tab for each medication that needs approval
+- Ten synthetic prior authorizations cover every stage, and each one works
+- Faxes stay the same whichever patient is open
+
 - Closed side panels show the section name in bold capitals above one tall striped area with an arrow
 - On open side panels, the whole bar is the button, with only an arrow on it
 

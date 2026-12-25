@@ -329,7 +329,7 @@ function PriorAuth({ width }) {
   const { t, cs, pc, closePatient } = useApp();
   return (
     <div className="h-full flex flex-col" style={{ width, backgroundColor: t.panel }}>
-      <PanelHead icon={ClipboardCheck} title="Prior authorization">{pc && <Btn small aria-label="All requests" onClick={closePatient}>{width < 270 ? "All" : "All requests"}</Btn>}</PanelHead>
+      <PanelHead icon={ClipboardCheck} title="Prior authorization">{pc && <Btn small aria-label="All requests" onClick={closePatient}>{width < 290 ? "All" : "All requests"}</Btn>}</PanelHead>
       {cs ? <Request width={width} /> : pc ? <Empty /> : <Worklist />}
     </div>
   );

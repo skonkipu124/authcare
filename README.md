@@ -18,6 +18,7 @@ A guide bar at the top of the app leads through the story. Choose **Open Maya**,
 4. Choose the clinical rationale and sign as the provider.
 5. Submit the request.
 6. Simulate the payer, and approve or deny it.
+7. After an approval, notify the pharmacy and the patient.
 
 Then use it like software:
 

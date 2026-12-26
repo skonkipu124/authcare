@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+- A second urgent case: Angela Brooks, whose payer needs her echocardiogram today, before a planned infusion.
+- Urgent requests are listed by the payer's deadline, soonest first.
+- The demo starts over an hour after the last change, so a returning visitor finds every scenario open again.
+
 ## 2.1.0
 
 - Denials point to the requirement the reason is about. When the payer asks for something new, it is added as its own criterion.

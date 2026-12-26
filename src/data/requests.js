@@ -219,6 +219,19 @@ const LIST = [
     signed: "Imaging result will change treatment",
     steps: [["DRAFT", "2026-10-08T16:02"], ["MISSING_DOCS", "2026-10-08T16:03"], ["READY_TO_SUBMIT", "2026-10-09T09:15"], ["SUBMITTED", "2026-10-09T09:20"], ["PENDING_PAYER", "2026-10-09T09:21"], ["APPROVED", "2026-10-13T14:32"]],
   },
+  {
+    id: "pa-trastuzumab", patient: "pt-brooks", provider: "santos", priority: "expedited", short: "Trastuzumab", accessKey: "EPA-DEMO-82B4", ref: "AUTH-DEMO-2225", term: 365, dx: { code: "C50.911", label: "Malignant neoplasm of unspecified site of right female breast" }, prior: null,
+    order: { name: "Trastuzumab infusion", brief: "Trastuzumab infusion", cpt: "J9355", site: "Infusion Center", planned: "2026-12-11", written: "2026-12-04" },
+    needs: [
+      need("Diagnosis: breast cancer", "Active on the problem list (C50.911)", "Active on the problem list (C50.911)", cond("C50.911")),
+      need("HER2-positive result", "Positive HER2 test on file", "HER2 3+, positive, Nov 20, 2026", lab("Pathology result, HER2 3+", "HER2 (IHC)", { is: "positive" })),
+      need("Heart function", "Ejection fraction of 50% or more within the last 90 days", "Ejection fraction 62%, Nov 30, 2026", lab("Echocardiogram, 62%", "Echocardiogram, LVEF", { min: 50, maxAge: 90 })),
+    ],
+    signed: "HER2-positive disease, treatment indicated",
+    denial: "The echocardiogram report was not received",
+    rejects: "c3", argue: "The echocardiogram of Nov 30, 2026 is enclosed. It shows an ejection fraction of 62%, above the plan's limit of 50%.",
+    steps: [["DRAFT", "2026-12-04T15:30"], ["MISSING_DOCS", "2026-12-04T15:31"], ["READY_TO_SUBMIT", "2026-12-07T11:45"], ["SUBMITTED", "2026-12-07T14:05"], ["PENDING_PAYER", "2026-12-07T14:06"]],
+  },
 ];
 
 export const REQUESTS = Object.fromEntries(LIST.map((r) => [r.id, r]));

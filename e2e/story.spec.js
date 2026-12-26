@@ -104,7 +104,7 @@ for (const [width, height] of [[360, 640], [1440, 860], [740, 360]]) {
     await button(page, "Sign in").click({ trial: true });
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
     await button(page, "Sign in").click();
-    await expect(patient(page, "Marcus Chen")).toBeInViewport();
+    await expect(patient(page, "Angela Brooks")).toBeInViewport();
     await expect(doors(page)).toHaveCount(0);
   });
 }
@@ -213,11 +213,16 @@ test("faxes are grouped by importance, urgent first", async ({ page }) => {
   await button(page, "Send requested records").click();
   await expect(pa(page).getByText("For Marcus Chen", { exact: false })).toBeVisible();
   await openFaxes(page);
+  await expect(groups.first()).not.toContainText("Marcus Chen");
+  await button(page, /^Open Urgent payer request/).click();
+  await button(page, "Send requested records").click();
+  await expect(pa(page).getByText("For Angela Brooks", { exact: false })).toBeVisible();
+  await openFaxes(page);
   await expect(groups).toHaveCount(3);
 });
 
 test("it starts with a patient list and both side panels closed", async ({ page }) => {
-  await expect(page.getByRole("list", { name: "Patients" }).getByRole("button")).toHaveCount(10);
+  await expect(page.getByRole("list", { name: "Patients" }).getByRole("button")).toHaveCount(11);
   await expect(button(page, "Open faxes")).toBeVisible();
   await expect(button(page, "Open prior authorization")).toBeVisible();
   await button(page, "Open Maya").click();
@@ -383,14 +388,14 @@ test("the list shows what to work on next", async ({ page }) => {
   await button(page, /^All/).click();
   await patient(page, "Elena Rossi").click();
   await expect(pa(page).getByRole("button", { name: /^MRI/ }).first()).toHaveAttribute("aria-pressed", "true");
-  await button(page, "All 10").click();
-  await expect(rows(page)).toHaveCount(10);
-  await expect(rows(page).first()).toContainText("Marcus Chen");
+  await button(page, "All 11").click();
+  await expect(rows(page)).toHaveCount(11);
+  await expect(rows(page).first()).toContainText("Angela Brooks");
   await expect(patient(page, "Priya Nair")).toContainText("1 more open request");
 });
 
 test("a color bar shows how each patient stands, and follows the work", async ({ page }) => {
-  await expect(page.getByTitle("9 need action")).toBeVisible();
+  await expect(page.getByTitle("10 need action")).toBeVisible();
   const bar = (name) => rows(page).filter({ hasText: name }).locator("[data-level]");
   const levels = { "Marcus Chen": "bad", "Grace Thompson": "info", "Maya Alvarez": "gap", "Hannah Lee": "ok" };
   for (const [name, level] of Object.entries(levels)) await expect(bar(name)).toHaveAttribute("data-level", level);
@@ -399,21 +404,21 @@ test("a color bar shows how each patient stands, and follows the work", async ({
   await expect(bar("Grace Thompson")).toHaveAttribute("data-level", "plain");
   await patient(page, "Grace Thompson").click();
   await button(page, /^Urgent/).click();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText("Respond to payer today");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText("Respond to payer today");
 });
 
 test("with no patient open, prior authorization lists every request by priority", async ({ page }) => {
   await button(page, "Open prior authorization").click();
   const todo = pa(page).getByRole("listitem");
-  await expect(todo.first()).toContainText("Marcus Chen");
+  await expect(todo.first()).toContainText("Angela Brooks");
   await expect(todo.first()).toContainText("Respond to payer today");
   await expect(pa(page).getByRole("region", { name: "Complete" })).toContainText("Nothing left to do");
   await todo.filter({ hasText: "Aimovig" }).getByRole("button").click();
   await expect(patient(page, "Priya Nair")).toHaveAttribute("aria-expanded", "true");
   await expect(button(page, "Start appeal")).toBeVisible();
   await button(page, "All requests").click();
-  await expect(todo.first()).toContainText("Marcus Chen");
+  await expect(todo.first()).toContainText("Angela Brooks");
 });
 
 test("a payer's question is answered from Faxes", async ({ page }) => {
@@ -456,7 +461,7 @@ test("an imaging order goes from submission to scheduling", async ({ page }) => 
 });
 
 test("every medication of every patient opens", async ({ page }) => {
-  for (const name of ["Maya Alvarez", "Marcus Chen", "Grace Thompson", "Samuel Ortiz", "Priya Nair", "Elena Rossi", "Walter Briggs", "Hannah Lee", "Robert Hayes", "Denise Carter"]) {
+  for (const name of ["Maya Alvarez", "Marcus Chen", "Grace Thompson", "Samuel Ortiz", "Priya Nair", "Elena Rossi", "Walter Briggs", "Hannah Lee", "Robert Hayes", "Denise Carter", "Angela Brooks"]) {
     await patient(page, name).click();
     const meds = main(page).getByRole("region", { name: "Medications" }).getByRole("button", { name: /^(?!Add)/ });
     const n = await meds.count();
@@ -481,6 +486,33 @@ test("an edit shows everywhere the medication appears", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mounjaro 2.5 mg/0.5 mL");
 });
 
+test("the demo starts over an hour after the last change", async ({ page }) => {
+  const urgent = page.locator("button[aria-pressed]").filter({ hasText: /^Urgent/ });
+  const answer = async () => {
+    await openFaxes(page);
+    await button(page, /^Open Payer request for information/).click();
+    await button(page, "Send requested records").click();
+    await expect(urgent).toHaveText(/Urgent\s*1/);
+  };
+  const age = (minutes) => page.evaluate((m) => {
+    const saved = JSON.parse(localStorage.getItem("authcare-demo"));
+    localStorage.setItem("authcare-demo", JSON.stringify({ ...saved, changedAt: Date.now() - m * 60000 }));
+  }, minutes);
+  await answer();
+  /* Reloading does not count as a change, so it does not extend the hour. */
+  await age(50);
+  await page.reload();
+  await expect(urgent).toHaveText(/Urgent\s*1/);
+  expect(await page.evaluate(() => Date.now() - JSON.parse(localStorage.getItem("authcare-demo")).changedAt)).toBeGreaterThan(49 * 60000);
+  await age(61);
+  await page.reload();
+  await expect(urgent).toHaveText(/Urgent\s*2/);
+  /* The same goes for a tab that was left open. */
+  await answer();
+  await age(61);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(urgent).toHaveText(/Urgent\s*2/);
+});
 test("a result entered by hand completes the request, and survives a reload", async ({ page }) => {
   await openMaya(page);
   await button(page, "Enter result").click();

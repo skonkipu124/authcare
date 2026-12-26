@@ -55,7 +55,7 @@ function openRequest(r, records) {
   delete req.order;
   delete req.steps;
   const cs = {
-    ...req, ...OPEN, fsm, owner: STAFF[r.owner || 0], toSign: r.toSign ? ts(r.toSign) : null, history, authNo: approvedAt ? r.ref : null,
+    ...req, ...OPEN, fsm, priority: r.priority || "standard", owner: STAFF[r.owner || 0], toSign: r.toSign ? ts(r.toSign) : null, history, authNo: approvedAt ? r.ref : null,
     told: approvedAt ? { [service ? "scheduling" : "pharmacy"]: approvedAt, patient: approvedAt } : {},
     attestation: r.signed ? { rationale: r.signed, note: "", at: signedAt } : null,
     criteria: [

@@ -127,6 +127,14 @@ const LIST = [
       ["2026-10-08", OKAFOR, "Right knee pain and locking. X-ray shows severe narrowing. Ordering MRI to check the meniscus before planning treatment.", "Dr. Whitfield"],
     ],
   },
+  {
+    id: "pt-brooks", name: "Angela Brooks", dob: "1963-10-14", sex: "Female", mrn: "MRN-006127", phone: "(555) 010-2250", plan: "Meridian Health PPO", grp: "MER-2027", allergies: [], reason: "Breast cancer",
+    conditions: [["C50.911", "Breast cancer, right"]],
+    meds: [{ name: "Ondansetron 8 mg", for: "C50.911", sig: "1 tablet every 8 hours as needed for nausea", qty: "20 tablets", fills: [["2026-12-04", 7]] }],
+    services: [{ pa: "pa-trastuzumab", for: "C50.911" }],
+    tests: [["Echocardiogram, LVEF", "62%", "2026-11-30", false], ["HER2 (IHC)", "3+, positive", "2026-11-20", true], ["Hemoglobin", "12.6 g/dL", "2026-12-03", false]],
+    notes: [["2026-12-04", OKAFOR, "HER2-positive cancer of the right breast. Echocardiogram shows an ejection fraction of 62%. Starting trastuzumab with chemotherapy. First infusion planned for Dec 11.", "Dr. Santos"]],
+  },
 ];
 
 export const PATIENTS = Object.fromEntries(LIST.map((p) => [p.id, p]));

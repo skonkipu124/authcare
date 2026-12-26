@@ -139,9 +139,11 @@ export const ownedBy = (s, owner) => (owner === "all" ? s : { ...s, cases: Objec
 export function worklist(s, now) {
   const rank = (cs) => (overdue(s, cs, now) ? -2 : (plannedFor(s, cs, now) || {}).soon ? -1 : ["MISSING_DOCS", "DRAFT"].includes(cs.fsm) ? 0 : cs.fsm === "APPROVED" && followUps(cs).some((f) => !f.at) ? 1 : 2);
   const due = (cs) => (plannedFor(s, cs, now) || {}).day || decisionDue(s, cs) || (cs.fsm === "DENIED" ? appealBy(s, cs) : cs.fsm === "APPROVED" ? authOf(cs, now).to : isoDay(cs.history[0][1]));
+  /* What the payer needs today goes by the hour. */
+  const by = (cs) => (infoRequest(s, cs.id) || { deadline: 0 }).deadline;
   return Object.values(s.cases).filter((cs) => !s.records[cs.patient].removed)
     .map((cs) => ({ cs, ...nextStep(s, cs, now), how: howTo(s, cs, now), rank: rank(cs), due: due(cs) }))
-    .sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level) || a.rank - b.rank || (b.cs.priority === "expedited") - (a.cs.priority === "expedited") || a.due.localeCompare(b.due));
+    .sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level) || (a.level === "urgent" ? by(a.cs) - by(b.cs) : 0) || a.rank - b.rank || (b.cs.priority === "expedited") - (a.cs.priority === "expedited") || a.due.localeCompare(b.due));
 }
 
 /* The request to show first for a patient: the most pressing one, unless a level is asked for. */

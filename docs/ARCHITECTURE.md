@@ -1,6 +1,6 @@
 # Architecture
 
-AuthCare is a static single-page app. State is saved in the browser's local storage, so a reload carries on. **Reset demo** clears it.
+AuthCare is a static single-page app. State is saved in the browser's local storage, so a reload carries on. An hour after the last change the demo starts over. **Reset demo** clears it.
 
 ```
 src/

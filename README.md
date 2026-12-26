@@ -2,7 +2,7 @@
 
 AuthCare is an interactive demo of a prior authorization workspace for hospital prior authorization specialists. Faxes are on the left, patients in the middle and prior authorization on the right. Every medication, result, problem, allergy, encounter and insurance plan is a record you can open, edit and follow to the records it is connected to. AuthCare gathers what a payer asks for, shows what is missing, and sends the provider only the question that needs clinical judgment.
 
-**All data is synthetic.** There are no real patients, no backend and no network calls. Changes are kept only in your own browser. Do not enter real patient information. AuthCare is not a medical device and must not be used for care.
+**All data is synthetic.** There are no real patients, no backend and no network calls. Changes are kept only in your own browser, and the demo starts over an hour after your last change. Do not enter real patient information. AuthCare is not a medical device and must not be used for care.
 
 ![AuthCare with the patient list sorted by urgency in the middle and every prior authorization request on the right](docs/screenshot.png)
 

@@ -61,7 +61,7 @@ Maya Alvarez is a synthetic patient with type 2 diabetes, treated with metformin
 ## Limits
 
 - Expected decision dates are demo values. The payer and the plan set the real ones.
-- There is no server, sign-in or sync. Changes stay in the visitor's browser.
+- There is no server, sign-in or sync. Changes stay in the visitor's browser and are cleared an hour after the last change.
 - Requests started from a medication use general requirements, not a real payer's rules.
 - OCR, faxing, claims and payer responses are simulated.
 - The payer's criteria are invented for the demo.

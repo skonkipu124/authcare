@@ -319,12 +319,12 @@ describe("the specialist's work", () => {
     expect(levels).toEqual({
       "pa-mounjaro": "work", "pa-tretinoin": "done", "pa-repatha": "urgent", "pa-ozempic": "done", "pa-jardiance": "ready", "pa-symbicort": "work",
       "pa-nurtec": "wait", "pa-aimovig": "work", "pa-eliquis": "work", "pa-humira": "wait", "pa-mri-wrist": "ready",
-      "pa-infliximab": "work", "pa-ct-abdomen": "done", "pa-knee": "work", "pa-mri-knee": "done",
+      "pa-infliximab": "work", "pa-ct-abdomen": "done", "pa-knee": "work", "pa-mri-knee": "done", "pa-trastuzumab": "urgent",
     });
   });
   it("lists every request by priority, each with its next step", () => {
     const list = worklist(s, BASE);
-    expect(list.map((w) => w.cs.id).slice(0, 5)).toEqual(["pa-repatha", "pa-mri-wrist", "pa-jardiance", "pa-infliximab", "pa-knee"]);
+    expect(list.map((w) => w.cs.id).slice(0, 6)).toEqual(["pa-trastuzumab", "pa-repatha", "pa-mri-wrist", "pa-jardiance", "pa-infliximab", "pa-knee"]);
     expect(list.length).toBe(Object.keys(s.cases).length);
     expect(list.every((w) => w.text && w.how)).toBe(true);
   });

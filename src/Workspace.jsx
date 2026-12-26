@@ -80,7 +80,8 @@ export default function Workspace({ onReset, onSignOut, wasReset }) {
   }, [later]);
 
   useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = []; }, []);
-  useEffect(() => saveDemo(s, now()), [s, now]);
+  /* Loading a saved demo is not a change, so it keeps the time of the last one. */
+  useEffect(() => saveDemo(s, now(), saved && s === saved.state ? saved.changedAt : undefined), [s, now, saved]);
   useEffect(() => { if (wasReset) toast("Demo reset to its starting state"); }, [wasReset, toast]);
   useEffect(() => {
     const node = root.current;

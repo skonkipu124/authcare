@@ -8,6 +8,7 @@ export const PROVIDERS = {
   okafor: { id: "okafor", name: "Dr. Daniel Okafor, MD", short: "Dr. Okafor", dept: "Internal Medicine", npi: "1000000004", fax: "(555) 014-2280" },
   whitfield: { id: "whitfield", name: "Dr. Lena Whitfield, MD", short: "Dr. Whitfield", dept: "Orthopedic Surgery", npi: "1000000012", fax: "(555) 014-2281" },
   rao: { id: "rao", name: "Dr. Amit Rao, MD", short: "Dr. Rao", dept: "Gastroenterology", npi: "1000000020", fax: "(555) 014-2282" },
+  santos: { id: "santos", name: "Dr. Maria Santos, MD", short: "Dr. Santos", dept: "Oncology", npi: "1000000038", fax: "(555) 014-2283" },
 };
 /* The specialists who share the work. The first one is signed in. */
 export const STAFF = ["Jamie Reed", "Chris Dalton", "Nina Flores"];
@@ -42,6 +43,12 @@ export const QUEUE = [
     id: "FAX-101", dir: "INBOUND", channel: "FAX", cat: "MEDICAL_RECORDS", status: "NEW", conf: 0.97, at: ts("2026-12-08T09:12"), who: "Maya Alvarez",
     title: "Outside records (2 pages)", pages: [PAGE_PROBLEMS, PAGE_HISTORY], splittable: true, binds: [BIND_PROBLEMS, BIND_HISTORY],
     fields: [...MAYA, F("diagnosis", "E11.65 Type 2 diabetes"), F("4548-4 / HbA1c", "8.4%")],
+  },
+  {
+    id: "FAX-109", dir: "INBOUND", channel: "FAX", cat: "PAYER_REQUEST", status: "NEW", conf: 0.96, at: ts("2026-12-08T09:20"), who: "Angela Brooks", asks: "pa-trastuzumab", request: "pa-trastuzumab",
+    title: "Urgent payer request: echocardiogram", deadline: ts("2026-12-08T12:30"),
+    pages: [{ title: "Expedited Review: Records Needed", from: "Meridian Health PPO", rows: [["Member", "Angela Brooks"], ["Request", "Trastuzumab infusion"], ["Send", "Echocardiogram + HER2 result", true], ["Respond by", "2026-12-08 12:30", true]], body: 5 }],
+    fields: [F("patientName", "Angela Brooks"), F("drugName", "Trastuzumab infusion"), F("requestType", "Echocardiogram + HER2 result"), F("responseDue", "2026-12-08 12:30")],
   },
   {
     id: "FAX-102", dir: "INBOUND", channel: "FAX", cat: "PAYER_REQUEST", status: "NEW", conf: 0.95, at: ts("2026-12-08T08:31"), who: "Marcus Chen", asks: "pa-repatha", request: "pa-repatha",
